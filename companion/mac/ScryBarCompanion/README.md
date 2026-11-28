@@ -16,20 +16,9 @@ An optional **STUDIO TV** destination receives permitted Now Playing metadata ov
 
 ## Installation
 
-Current package: **v0.3.15 (53)** for macOS 14+, Apple Silicon and Intel,
-prepared on **2026-10-23**. [Download the DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.15/ScryBarCompanion-0.3.15.dmg).
-One app serves both displays. This version reads the player’s native album cover
-from a bundled, read-only MediaRemote stream, removing the dependency on a
-matching catalog search for the standard cover. It also restores unchanged
-ScryBar covers after display restarts and reloads the Companion preview when
-pixels arrive after metadata. Meguru receives 512 px only when genuine source
-detail is available; a 150 px thumbnail is never enlarged and labeled HD.
-Centered network rates, music-only privacy and the optional studio TV push remain.
-The package is ad-hoc signed, not Developer ID signed or notarized.
-See the [release and verification record](../../../docs/releases/companion-0.3.15.md)
-for publication, installation and hardware-test status.
+Published package: **v0.3.17 (55)** for macOS 14+, Apple Silicon and Intel. ScryBar firmware r328 plays four Bambu milestones through its speaker. Enable **Play print chimes on this Mac** to use the Mac as the audio destination. This preview is signed ad hoc and has not been notarized. [Download the DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.17/ScryBarCompanion-0.3.17.dmg).
 
-1. Download [ScryBarCompanion-0.3.15.dmg](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.15/ScryBarCompanion-0.3.15.dmg). Older public 0.3.5 builds predate the music-only privacy protection.
+1. Download [ScryBarCompanion-0.3.17.dmg](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.17/ScryBarCompanion-0.3.17.dmg). Older public 0.3.5 builds predate the music-only privacy protection.
 2. Close camera viewers and quit the previous Companion normally, allowing any pending light-off cleanup to finish.
 3. Open the DMG and drag **ScryBarCompanion.app** into **Applications**, replacing the previous version if present.
 4. Launch the app. For the first-launch Gatekeeper prompt, follow the instructions below. Allow Local Network access and any Keychain prompt for your saved printer.
@@ -85,7 +74,7 @@ for limits, legacy fallback and outstanding physical checks.
 | **A1/P1 camera** | Shared Mac/display stream and light-off cleanup; Meguru in the local candidate |
 | **Multiple printers** | Select a discovered printer; credentials remain separate for each serial number |
 | **Setup Help** | Short ASD-STE100-style connection and troubleshooting instructions in the app |
-| **Print event sounds** | Distinct macOS sounds for start, pause/fault, and completion |
+| **Print event sounds** | Four device chimes, optional Mac playback and silent reconnects |
 | **LAN discovery** | Discover ScryBar and Meguru via `_scrybar._tcp` / `_meguru._tcp` |
 | **Manual target** | Persisted `host/IP + port` entries alongside discovered displays |
 | **Auto-send** | Pushes Now Playing and Mac Stats at approximately one-second intervals |

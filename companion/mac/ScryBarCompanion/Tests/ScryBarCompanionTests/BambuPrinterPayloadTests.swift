@@ -22,7 +22,7 @@ import Testing
     #expect(payload.estimatedFinishAt == nil)
 }
 
-@Test func printStateClassifiesSoundTransitions() {
+@Test func displayStateIncludesAdvisoryAlerts() {
     var payload = BambuPrinterPayload()
     #expect(!payload.isPrinting)
     #expect(!payload.isPausedOrBlocked)
@@ -41,6 +41,80 @@ import Testing
     payload.hmsCount = 0
     payload.status = "completed"
     #expect(payload.isFinished)
+}
+
+private struct BambuSoundReplay {
+    var job = BambuJobReport()
+    var gate = BambuSoundGate()
+
+    mutating func report(_ fields: [String: Any], at time: TimeInterval) {
+        job.merge(fields)
+        gate.observe(job.soundSample, now: time)
+    }
+}
+
+@Test func advisoryFlappingDuringAnOngoingPrintStaysSilent() {
+    var replay = BambuSoundReplay()
+    replay.report(["gcode_state": "RUNNING", "subtask_id": 17, "print_error": 0, "hms": []], at: 0)
+    // Two approximately two-second HMS pulses observed on a running printer.
+    for start in [2.1, 26.4] {
+        replay.report(["hms": [["code": 1]]], at: start)
+        replay.report(["hms": []], at: start + 2)
+        #expect(replay.gate.confirm(now: start + 2) == nil)
+    }
+    replay.report(["print_error": 42, "hms": [["code": 1]], "gcode_state": " "], at: 32)
+    #expect(replay.job.status == "RUNNING")
+    #expect(replay.gate.confirm(now: 60) == nil)
+    replay.report(["gcode_state": "PAUSE"], at: 61)
+    replay.report(["gcode_state": "RUNNING", "print_error": 0], at: 63)
+    #expect(replay.gate.confirm(now: 67) == nil)
+}
+
+@Test func soundsRequireStableJobTransitionsAndPlayOnce() {
+    var replay = BambuSoundReplay()
+    replay.report(["gcode_state": "IDLE"], at: 0)
+    #expect(replay.gate.confirm(now: 4) == nil)
+    replay.report(["subtask_name": "fixture"], at: 5)
+    replay.report(["gcode_state": "PREPARE"], at: 6)
+    replay.report(["gcode_state": "RUNNING", "subtask_id": "17"], at: 8)
+    #expect(replay.gate.confirm(now: 9.9) == nil)
+    #expect(replay.gate.confirm(now: 10) == .started)
+    replay.report(["gcode_state": "PAUSED"], at: 12)
+    replay.report(["mc_percent": 50], at: 14)
+    #expect(replay.gate.confirm(now: 16) == .attention)
+    replay.report(["gcode_state": "RUNNING"], at: 18)
+    #expect(replay.gate.confirm(now: 22) == nil)
+    replay.report(["gcode_state": "FINISH"], at: 24)
+    #expect(replay.gate.confirm(now: 28) == .finished)
+    replay.report(["gcode_state": "RUNNING"], at: 30)
+    #expect(replay.gate.confirm(now: 35) == nil)
+    replay.report(["gcode_state": "FINISH"], at: 36)
+    #expect(replay.gate.confirm(now: 40) == nil)
+    replay.report(["subtask_id": "18", "gcode_state": "RUNNING"], at: 41)
+    #expect(replay.gate.confirm(now: 45) == .started)
+}
+
+@Test func partialJobReplacementAndReconnectionCannotAnnounceAnOldJob() {
+    var replay = BambuSoundReplay()
+    replay.report(["gcode_state": "RUNNING", "task_id": "10", "subtask_id": "17"], at: 0)
+    #expect(replay.gate.confirm(now: 4) == nil)
+    replay.report(["gcode_state": "FINISH"], at: 5)
+    replay.report(["subtask_id": "18"], at: 6)
+    #expect(replay.gate.confirm(now: 10) == nil)
+    replay.report(["gcode_state": "FINISH"], at: 11)
+    #expect(replay.gate.confirm(now: 15) == nil)
+    // Fresh session: a handshake or a non-status partial is not a baseline.
+    replay.job.beginSession()
+    replay.gate = BambuSoundGate()
+    replay.report(["print_error": 0], at: 16)
+    #expect(replay.gate.deadline == nil)
+    replay.report(["gcode_state": "RUNNING"], at: 17)
+    #expect(replay.gate.deadline == nil)
+    replay.report(["subtask_id": "0", "subtask_name": "local plate"], at: 18)
+    replay.report(["gcode_state": "RUNNING"], at: 18)
+    #expect(replay.gate.confirm(now: 22) == nil)
+    replay.report(["subtask_name": "different local plate", "gcode_state": "FINISH"], at: 23)
+    #expect(replay.gate.confirm(now: 27) == nil)
 }
 
 @Test func displayPayloadUsesStableJSONFieldNames() throws {
@@ -451,4 +525,32 @@ import Testing
     var metadataOnly = NowPlayingPayload.placeholder(source: "TIDAL")
     metadataOnly.title = "No artwork"
     #expect(metadataOnly.wireArtworkID == nil)
+}
+
+@Test func chimesConsumeMilestonesOnceAndSeedMidPrintSilently() {
+    var milestones = BambuMilestones()
+    let printing = BambuSoundGate.Sample(phase: .printing, job: 1)
+    #expect(milestones.update(printing, active: false, progress: 48, minutes: 30) == nil)
+    #expect(milestones.update(printing, active: true, progress: 51, minutes: nil) == .half)
+    #expect(milestones.update(printing, active: true, progress: 49, minutes: 12) == nil)
+    #expect(milestones.update(printing, active: true, progress: 50, minutes: 9) == .ten)
+    #expect(milestones.update(printing, active: true, progress: nil, minutes: 13) == nil)
+    #expect(milestones.update(printing, active: true, progress: 80, minutes: 8) == nil)
+    milestones = BambuMilestones()
+    #expect(milestones.update(printing, active: false, progress: 75, minutes: 8) == nil)
+    #expect(milestones.update(printing, active: true, progress: 80, minutes: 12) == nil)
+    #expect(milestones.update(printing, active: true, progress: 90, minutes: 7) == nil)
+    let next = BambuSoundGate.Sample(phase: .printing, job: 2)
+    #expect(milestones.update(next, active: true, progress: 1, minutes: 5) == nil)
+    #expect(milestones.update(next, active: true, progress: 55, minutes: 3) == .half)
+}
+
+@Test func chimeStampKeepsAnOpaqueSessionAndAnExpiringSequence() {
+    var stamp = BambuChimeStamp()
+    let session = stamp.session
+    #expect(UUID(uuidString: session) != nil)
+    #expect(stamp.sequence == 0 && stamp.kind == nil)
+    stamp.record(.finish, now: Date(timeIntervalSince1970: 1_000))
+    #expect(stamp.session == session && stamp.sequence == 1 && stamp.kind == .finish && stamp.expires == 1010)
+    #expect(BambuChimeStamp().session != session)
 }

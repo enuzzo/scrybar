@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import OSLog
 import Security
 
 struct BambuTrayTelemetry: Codable, Equatable, Sendable, Identifiable {
@@ -72,6 +73,7 @@ struct BambuFilamentChangeCounter: Sendable {
 }
 
 struct BambuPrinterPayload: Codable, Equatable, Sendable {
+    var chime: BambuChimeStamp?
     var connected = false
     var status = "OFFLINE"
     var stage = "Waiting for printer"
@@ -154,6 +156,187 @@ struct BambuPrinterConfiguration: Equatable, Sendable {
     }
 }
 
+/// Session-local MQTT fields. Printer task IDs stay off the display wire.
+struct BambuJobReport {
+    private var taskID: String?
+    private var subtaskID: String?
+    private(set) var name = ""
+    private(set) var file = ""
+    private(set) var status = ""
+    private var generation = 0
+    private var identified = false
+    private var statusBelongsToJob = false
+
+    mutating func beginSession() {
+        status = ""
+        identified = false
+        statusBelongsToJob = false
+    }
+
+    mutating func merge(_ report: [String: Any]) {
+        func text(_ key: String) -> String? {
+            let value = (report[key] as? String ?? (report[key] as? NSNumber)?.stringValue)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return value?.isEmpty == false ? value : nil
+        }
+        func changed(_ old: String?, _ new: String?) -> Bool {
+            guard let old, !old.isEmpty, let new else { return false }
+            return old != new
+        }
+        let task = text("task_id")
+        let subtask = text("subtask_id")
+        let reportedName = text("subtask_name")
+        let reportedFile = text("gcode_file")
+        let sameSubtask = subtask != nil && subtask == subtaskID
+        if changed(taskID, task) || changed(subtaskID, subtask) ||
+            (!sameSubtask && (changed(name, reportedName) || changed(file, reportedFile))) {
+            generation += 1
+            taskID = nil
+            subtaskID = nil
+            name = ""
+            file = ""
+            identified = false
+            statusBelongsToJob = false
+        }
+        if let task { taskID = task == "0" ? nil : task }
+        if let subtask { subtaskID = subtask == "0" ? nil : subtask }
+        if let reportedName { name = reportedName }
+        if let reportedFile { file = reportedFile }
+        if (task != nil && task != "0") || (subtask != nil && subtask != "0") ||
+            reportedName != nil || reportedFile != nil {
+            identified = true
+        }
+        if let value = text("gcode_state") {
+            status = value.uppercased()
+            statusBelongsToJob = true
+            if status == "IDLE" { identified = false }
+        }
+    }
+
+    var soundSample: BambuSoundGate.Sample? {
+        guard statusBelongsToJob, let phase = BambuSoundGate.Phase(status),
+              phase == .idle || identified else { return nil }
+        return .init(phase: phase, job: phase == .idle ? nil : generation)
+    }
+}
+
+enum BambuMilestone: String, Codable, Sendable {
+    case start, half, ten, finish
+    var macSound: String {
+        switch self {
+        case .start: "Glass"
+        case .half: "Pop"
+        case .ten: "Tink"
+        case .finish: "Hero"
+        }
+    }
+}
+
+struct BambuChimeStamp: Codable, Equatable, Sendable {
+    var session = UUID().uuidString
+    var sequence = 0
+    var kind: BambuMilestone?
+    var expires = 0
+
+    mutating func record(_ event: BambuMilestone, now: Date) {
+        sequence += 1
+        kind = event
+        expires = Int(now.timeIntervalSince1970) + 10
+    }
+}
+
+struct BambuMilestones {
+    private var job: Int?
+    private var lastProgress: Int?
+    private var lastMinutes: Int?
+    private var passedHalf = false
+    private var passedTen = false
+
+    mutating func update(_ sample: BambuSoundGate.Sample?, active: Bool,
+                         progress: Int?, minutes: Int?) -> BambuMilestone? {
+        guard let sample, sample.phase == .printing, let id = sample.job else {
+            lastProgress = nil
+            lastMinutes = nil
+            if sample?.phase == .idle { self = Self() }
+            return nil
+        }
+        if job != id { self = Self(); job = id }
+        var event: BambuMilestone?
+        if let progress, (0...100).contains(progress) {
+            if progress >= 50 && !passedHalf {
+                passedHalf = true
+                if active, let lastProgress, lastProgress < 50 { event = .half }
+            }
+            lastProgress = progress
+        }
+        if let minutes, minutes > 0 {
+            if minutes <= 10 && !passedTen {
+                passedTen = true
+                if active, let lastMinutes, lastMinutes > 10 { event = .ten }
+            }
+            lastMinutes = minutes
+        }
+        return event
+    }
+}
+
+struct BambuSoundGate {
+    enum Event: String { case started = "Glass", attention = "Basso", finished = "Hero" }
+    enum Phase {
+        case idle, printing, blocked, finished
+        init?(_ status: String) {
+            switch status {
+            case "IDLE": self = .idle
+            case "INIT", "PREPARE", "SLICING", "RUNNING": self = .printing
+            case "PAUSE", "PAUSED", "FAILED", "ERROR": self = .blocked
+            case "FINISH", "FINISHED", "COMPLETED": self = .finished
+            default: return nil
+            }
+        }
+    }
+    struct Sample: Equatable {
+        let phase: Phase
+        let job: Int?
+    }
+    static let hold: TimeInterval = 4
+    private var stable: Sample?
+    private var pending: Sample?
+    private(set) var deadline: TimeInterval?
+
+    func isPrinting(_ sample: Sample?) -> Bool {
+        sample?.phase == .printing && sample == stable
+    }
+
+    mutating func observe(_ sample: Sample?, now: TimeInterval) {
+        // Stale active reports must not re-arm a completed job.
+        let completedJob = stable?.phase == .finished && sample?.job == stable?.job
+        guard let sample, sample != stable, !(completedJob && sample.phase != .idle) else {
+            pending = nil
+            deadline = nil
+            return
+        }
+        guard sample != pending else { return }
+        pending = sample
+        deadline = now + Self.hold
+    }
+
+    mutating func confirm(now: TimeInterval) -> Event? {
+        guard let deadline, now >= deadline, let next = pending else { return nil }
+        pending = nil
+        self.deadline = nil
+        let previous = stable
+        stable = next
+        guard let previous else { return nil }
+        switch (previous.phase, next.phase) {
+        case (.idle, .printing), (.finished, .printing): return .started
+        case (.printing, .blocked) where previous.job == next.job: return .attention
+        case (.printing, .finished), (.blocked, .finished):
+            return previous.job == next.job ? .finished : nil
+        default: return nil
+        }
+    }
+}
+
 enum BambuKeychain {
     private static let service = "com.netmilk.ScryBarCompanion.bambu"
     private static let legacyAccount = "lan-access-code"
@@ -206,6 +389,7 @@ enum BambuKeychain {
 final class BambuPrinterMonitor: @unchecked Sendable {
     var onLight: (@Sendable (String, Bool) -> Void)?
     var onPayload: (@Sendable (BambuPrinterPayload) -> Void)?
+    var onSound: (@Sendable (BambuMilestone) -> Void)?
     var onStatus: (@Sendable (String) -> Void)?
 
     private let queue = DispatchQueue(label: "com.netmilk.ScryBarCompanion.bambu-mqtt")
@@ -213,6 +397,13 @@ final class BambuPrinterMonitor: @unchecked Sendable {
     private var configuration: BambuPrinterConfiguration?
     private var receiveBuffer = Data()
     private var snapshot = BambuPrinterPayload()
+    private let transitionLog = Logger(subsystem: "com.netmilk.ScryBarCompanion", category: "bambu-transitions")
+    private var lastLoggedFields: String?
+    private var job = BambuJobReport()
+    private var soundGate = BambuSoundGate()
+    private var milestones = BambuMilestones()
+    private var stamp = BambuChimeStamp()
+    private var soundTimer: DispatchWorkItem?
     private var reconnectWorkItem: DispatchWorkItem?
     private var connectionTimeoutWorkItem: DispatchWorkItem?
     private var pingTimer: DispatchSourceTimer?
@@ -222,10 +413,21 @@ final class BambuPrinterMonitor: @unchecked Sendable {
     func start(configuration: BambuPrinterConfiguration) {
         queue.async { [weak self] in
             guard let self else { return }
+            let printerChanged = self.configuration?.serial != configuration.serial
             self.configuration = configuration
             self.stopped = false
             self.reconnectWorkItem?.cancel()
             self.disconnectCurrentConnection()
+            if self.snapshot.connected {
+                self.snapshot.connected = false
+                self.snapshot.updatedAt = .now
+                self.emitSnapshot(source: "restart")
+            }
+            if printerChanged {
+                self.job = BambuJobReport()
+                self.snapshot = BambuPrinterPayload()
+                self.filamentChangeCounter = BambuFilamentChangeCounter()
+            }
             guard configuration.isReady else {
                 self.publishStatus("Add printer IP, serial and LAN access code")
                 return
@@ -243,7 +445,7 @@ final class BambuPrinterMonitor: @unchecked Sendable {
             self.snapshot.connected = false
             self.snapshot.status = "OFFLINE"
             self.snapshot.updatedAt = .now
-            self.onPayload?(self.snapshot)
+            self.emitSnapshot(source: "stop")
         }
     }
 
@@ -260,6 +462,11 @@ final class BambuPrinterMonitor: @unchecked Sendable {
 
     private func connect() {
         guard !stopped, let configuration, configuration.isReady else { return }
+        // Keep accumulated AMS telemetry for this printer. Audio needs fresh
+        // status and job evidence even when the next report is only a delta.
+        job.beginSession()
+        milestones = BambuMilestones()
+        stamp = BambuChimeStamp()
         publishStatus("Connecting to \(configuration.host):8883…")
 
         let tls = NWProtocolTLS.Options()
@@ -282,7 +489,7 @@ final class BambuPrinterMonitor: @unchecked Sendable {
         self.connection = connection
         connection.stateUpdateHandler = { [weak self, weak connection] state in
             guard let self, let connection, connection === self.connection else { return }
-            self.queue.async { self.handleConnectionState(state, connection: connection) }
+            self.handleConnectionState(state)
         }
         connection.start(queue: queue)
 
@@ -299,7 +506,7 @@ final class BambuPrinterMonitor: @unchecked Sendable {
         queue.asyncAfter(deadline: .now() + 8, execute: timeout)
     }
 
-    private func handleConnectionState(_ state: NWConnection.State, connection: NWConnection) {
+    private func handleConnectionState(_ state: NWConnection.State) {
         switch state {
         case .ready:
             connectionTimeoutWorkItem?.cancel()
@@ -310,7 +517,7 @@ final class BambuPrinterMonitor: @unchecked Sendable {
         case .failed(let error):
             handleDisconnect("Connection failed: \(error.localizedDescription)")
         case .cancelled:
-            if !stopped { scheduleReconnect(reason: "Connection closed") }
+            if !stopped { handleDisconnect("Connection closed") }
         default:
             break
         }
@@ -360,7 +567,10 @@ final class BambuPrinterMonitor: @unchecked Sendable {
         packet.append(body)
         connection.send(content: packet, completion: .contentProcessed { [weak self] error in
             guard let self, let error else { return }
-            self.queue.async { self.handleDisconnect("MQTT send failed: \(error.localizedDescription)") }
+            self.queue.async {
+                guard self.connection === connection else { return }
+                self.handleDisconnect("MQTT send failed: \(error.localizedDescription)")
+            }
         })
     }
 
@@ -369,10 +579,12 @@ final class BambuPrinterMonitor: @unchecked Sendable {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, complete, error in
             guard let self else { return }
             self.queue.async {
+                guard self.connection === connection else { return }
                 if let data, !data.isEmpty {
                     self.receiveBuffer.append(data)
                     self.consumePackets()
                 }
+                guard self.connection === connection else { return }
                 if let error {
                     self.handleDisconnect("MQTT receive failed: \(error.localizedDescription)")
                 } else if complete {
@@ -405,9 +617,6 @@ final class BambuPrinterMonitor: @unchecked Sendable {
                 handleDisconnect(code == 5 ? "Printer rejected the LAN access code" : "MQTT authentication failed (\(code))")
                 return
             }
-            snapshot.connected = true
-            snapshot.updatedAt = .now
-            onPayload?(snapshot)
             publishStatus("Connected; subscribing to printer status…")
             subscribeAndSync()
         case 9: // SUBACK
@@ -493,12 +702,16 @@ final class BambuPrinterMonitor: @unchecked Sendable {
         }
 
         let previousJobIdentity = Self.jobIdentity(for: snapshot)
-        if let value = string("gcode_state"), !value.isEmpty { snapshot.status = value.uppercased() }
-        if let value = string("subtask_name"), !value.isEmpty { snapshot.jobName = value }
-        if let value = string("gcode_file"), !value.isEmpty {
-            snapshot.gcodeFile = value
-            if snapshot.jobName.isEmpty { snapshot.jobName = value }
+        let previousStatus = snapshot.status
+        // Command acknowledgements may contain job arguments or AMS mappings.
+        // Only printer status reports establish the lifecycle of a job.
+        let statusReport = print["command"] == nil || print["command"] as? String == "push_status"
+        if statusReport {
+            job.merge(print)
         }
+        if !job.status.isEmpty { snapshot.status = job.status }
+        snapshot.jobName = job.name.isEmpty ? job.file : job.name
+        snapshot.gcodeFile = job.file
         if let value = string("print_type"), !value.isEmpty { snapshot.printType = value }
         let currentJobIdentity = Self.jobIdentity(for: snapshot)
         if !currentJobIdentity.isEmpty, currentJobIdentity != previousJobIdentity {
@@ -563,11 +776,60 @@ final class BambuPrinterMonitor: @unchecked Sendable {
             snapshot.stage = name
         } else if let stageID = int("stg_cur") {
             snapshot.stage = Self.stageLabel(stageID, status: snapshot.status)
-        } else {
+        } else if snapshot.status != previousStatus {
             snapshot.stage = Self.stageLabel(nil, status: snapshot.status)
         }
+        guard !job.status.isEmpty else { return }
         snapshot.connected = true
         snapshot.updatedAt = .now
+        let sample = job.soundSample
+        if statusReport, let event = milestones.update(sample, active: soundGate.isPrinting(sample),
+            progress: int("mc_percent") ?? int("percent") ?? int("progress"),
+            minutes: int("mc_remaining_time") ?? int("remaining_minutes") ?? int("remain_time")) {
+            recordChime(event)
+        }
+        emitSnapshot(source: "report")
+        let oldDeadline = soundGate.deadline
+        soundGate.observe(job.soundSample, now: ProcessInfo.processInfo.systemUptime)
+        if soundGate.deadline != oldDeadline { scheduleSoundConfirmation() }
+    }
+
+    private func scheduleSoundConfirmation() {
+        soundTimer?.cancel()
+        soundTimer = nil
+        guard let deadline = soundGate.deadline else { return }
+        let timer = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            if let event = self.soundGate.confirm(now: ProcessInfo.processInfo.systemUptime) {
+                let cue: BambuMilestone? = switch event {
+                case .started: .start
+                case .finished: .finish
+                case .attention: nil
+                }
+                if let cue {
+                    self.recordChime(cue)
+                    self.emitSnapshot(source: "confirmed")
+                }
+            }
+            self.scheduleSoundConfirmation()
+        }
+        soundTimer = timer
+        queue.asyncAfter(deadline: .now() + max(0, deadline - ProcessInfo.processInfo.systemUptime), execute: timer)
+    }
+
+    private func recordChime(_ cue: BambuMilestone) {
+        stamp.record(cue, now: .now)
+        transitionLog.notice("Confirmed printer chime: \(cue.rawValue, privacy: .public)")
+        onSound?(cue)
+    }
+
+    private func emitSnapshot(source: String) {
+        snapshot.chime = snapshot.connected ? stamp : nil
+        let fields = "status=\(snapshot.status) errorCode=\(snapshot.errorCode) hmsCount=\(snapshot.hmsCount) connected=\(snapshot.connected)"
+        if fields != lastLoggedFields {
+            transitionLog.notice("\(source, privacy: .public): \(self.lastLoggedFields ?? "initial", privacy: .public) -> \(fields, privacy: .public)")
+            lastLoggedFields = fields
+        }
         onPayload?(snapshot)
     }
 
@@ -839,7 +1101,7 @@ final class BambuPrinterMonitor: @unchecked Sendable {
         guard !stopped else { return }
         snapshot.connected = false
         snapshot.updatedAt = .now
-        onPayload?(snapshot)
+        emitSnapshot(source: "disconnect")
         scheduleReconnect(reason: reason)
     }
 
@@ -852,6 +1114,9 @@ final class BambuPrinterMonitor: @unchecked Sendable {
     }
 
     private func disconnectCurrentConnection() {
+        soundTimer?.cancel()
+        soundTimer = nil
+        soundGate = BambuSoundGate()
         connectionTimeoutWorkItem?.cancel()
         connectionTimeoutWorkItem = nil
         pingTimer?.cancel()

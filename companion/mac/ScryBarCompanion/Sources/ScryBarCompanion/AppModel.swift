@@ -104,10 +104,7 @@ final class AppModel: ObservableObject {
     @Published var selectedBambuPrinterID: String?
     @Published var bambuDiscoveryStatus = "Printer search has not started."
     @Published var isBambuScanning = false
-    @Published var bambuSoundsEnabled: Bool = {
-        if UserDefaults.standard.object(forKey: "bambuSoundsEnabled") == nil { return true }
-        return UserDefaults.standard.bool(forKey: "bambuSoundsEnabled")
-    }()
+    @Published var bambuSoundsEnabled = UserDefaults.standard.bool(forKey: "bambuSoundsEnabled")
     let macmonAvailable: Bool = {
         FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/macmon") ||
         FileManager.default.isExecutableFile(atPath: "/usr/local/bin/macmon")
@@ -132,7 +129,6 @@ final class AppModel: ObservableObject {
     private let bambuDiscovery = BambuPrinterDiscovery()
     private var pollTask: Task<Void, Never>?
     private var macStatsPollTask: Task<Void, Never>?
-    private var bambuBaselineReceived = false
     private var lastBambuDiscoveryStartedAt: Date?
     private var requestedKeychainSerial: String?
     private var loadingBambuAccessCode = false
@@ -169,6 +165,12 @@ final class AppModel: ObservableObject {
         }
         bambuMonitor.onPayload = { [weak self] payload in
             Task { @MainActor in self?.receiveBambu(payload) }
+        }
+        bambuMonitor.onSound = { [weak self] event in
+            DispatchQueue.main.async {
+                guard self?.bambuSoundsEnabled == true else { return }
+                NSSound(named: NSSound.Name(event.macSound))?.play()
+            }
         }
         camera.configuration = { [weak self] in
             self?.activeBambuConfiguration ?? BambuPrinterConfiguration(host: "", serial: "", accessCode: "")
@@ -258,7 +260,6 @@ final class AppModel: ObservableObject {
                 serial: bambuSerial,
                 accessCode: bambuAccessCode
             )
-            bambuBaselineReceived = false
             currentBambu.connected = false
             bambuConnectionPhase = .connecting
             bambuConnectionStatus = previousHost == bambuHost
@@ -312,7 +313,6 @@ final class AppModel: ObservableObject {
         guard canSwitchBambuPrinter(to: configuration.serial) else { return }
         bambuHost = configuration.host
         bambuSerial = configuration.serial
-        bambuBaselineReceived = false
         currentBambu.connected = false
         bambuConnectionPhase = .connecting
         bambuConnectionStatus = "Saving securely…"
@@ -426,37 +426,17 @@ final class AppModel: ObservableObject {
         connectBambu(configuration: configuration)
     }
 
-    private func receiveBambu(_ payload: BambuPrinterPayload) {
-        let previous = currentBambu
-        currentBambu = payload
-
-        if payload.connected {
-            if bambuBaselineReceived {
-                playBambuSoundIfNeeded(from: previous, to: payload)
-            } else {
-                bambuBaselineReceived = true
-            }
-        }
-
-        guard autoSendEnabled else { return }
-        delivery.send(bambu: payload)
+    private var displayBambu: BambuPrinterPayload {
+        var payload = currentBambu
+        if bambuSoundsEnabled { payload.chime?.kind = nil }
+        return payload
     }
 
-    private func playBambuSoundIfNeeded(from previous: BambuPrinterPayload, to current: BambuPrinterPayload) {
-        guard bambuSoundsEnabled else { return }
-        let soundName: String?
-        if !previous.isPrinting && current.isPrinting {
-            soundName = "Glass"
-        } else if !previous.isPausedOrBlocked && current.isPausedOrBlocked {
-            soundName = "Basso"
-        } else if !previous.isFinished && current.isFinished {
-            soundName = "Hero"
-        } else {
-            soundName = nil
-        }
-        if let soundName {
-            NSSound(named: NSSound.Name(soundName))?.play()
-        }
+    private func receiveBambu(_ payload: BambuPrinterPayload) {
+        currentBambu = payload
+
+        guard autoSendEnabled else { return }
+        delivery.send(bambu: displayBambu)
     }
 
     func nextMockTrack() {
@@ -540,7 +520,7 @@ final class AppModel: ObservableObject {
     }
 
     private func autoSend() {
-        delivery.send(nowPlaying: currentPayload, bambu: currentBambu)
+        delivery.send(nowPlaying: currentPayload, bambu: displayBambu)
         yakamoz.send(currentPayload)
     }
 

@@ -64,7 +64,7 @@ def generated_source(source: str, config: str, strings: str) -> tuple[str, list[
                      "g_clockUi", "g_infoUi", "g_weatherUi", "g_auxDeck", "g_wikiDeck", "g_nowPlayingUi", "g_liveNowPlaying",
                      "g_liveNowPlayingArtwork", "g_bambuPrint", "g_bambuPrintUi", "g_transitUi", "g_launchUi", "g_launchState",
                      "g_lvglHomeRoot", "g_lvglAuxRoot", "g_lvglWikiRoot", "g_lvglNowPlayingRoot", "g_lvglDoomRoot",
-                     "g_lvglTransitRoot", "g_lvglLaunchRoot", "g_lvglBambuRoot", "g_bambuCameraButton"]
+                     "g_lvglTransitRoot", "g_lvglLaunchRoot", "g_lvglBambuRoot", "g_bambuCameraButton", "g_bambuSoundLabel"]
     globals_ = "\n".join(re.search(r"^static[^\n;]*\b"+name+r"\b[^;]*;", source, re.M)[0] for name in globals_names)
     fake = block(source, source.index("static constexpr FakeNowPlayingTrack kFakeNowPlayingTracks")) + ";"
     cover = block(source, source.index("static const lv_img_dsc_t kNowPlayingRealCover150")) + ";"
@@ -134,6 +134,7 @@ static const UiStrings*nativeStrings=&kUiLang_it;
 static const UiStrings*activeUiStrings(){return nativeStrings;}
 static void wifiBuildSetupPortalUrl(char*b,size_t n){snprintf(b,n,"http://192.0.2.10:8080");}
 static bool wifiIsReconnectingUiState(){return false;}
+struct { struct { bool muted=false; } settings; } g_chimes;
 static void bambuCameraUpdate(){}
 static bool doomPrboomHasFrame(){return false;}
 static const char*doomPrboomStatus(){return "fixture";}

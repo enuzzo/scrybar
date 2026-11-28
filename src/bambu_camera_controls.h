@@ -9,12 +9,14 @@ struct Rect {
     return px >= x && px < x + width && py >= y && py < y + height;
   }
 };
+constexpr Rect sound{296, 1, 46, 28};
 constexpr Rect camera{354, 1, 112, 28};
 constexpr Rect cameraTouch{354, 0, 112, 34};
 constexpr Rect light{500, 58, 128, 44};
 constexpr Rect back{500, 112, 128, 44};
-enum Button : uint8_t { none, open, toggleLight, close };
+enum Button : uint8_t { none, open, toggleLight, close, mute };
 constexpr Button hit(bool overlayOpen, bool active, int x, int y) {
+  if (!overlayOpen && sound.contains(x, y)) return mute;
   if (!overlayOpen) return cameraTouch.contains(x, y) ? open : none;
   if (light.contains(x, y) && active) return toggleLight;
   if (back.contains(x, y)) return close;

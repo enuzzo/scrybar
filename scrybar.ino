@@ -1,4 +1,5 @@
 #include "src/bambu_camera_controls.h"
+#include "src/chimes/device.h"
 #include "src/touch_timing.h"
 #include "src/display_idle.h"
 #include "src/theme_previews/images.h"
@@ -184,6 +185,7 @@ LV_FONT_DECLARE(scry_font_dosis_countdown_60);
 #define RSS_THUMB_RETRY_MS 300000UL
 #endif
 static TwoWire I2C_MAIN(0);
+static Chimes::Device g_chimes;
 static TwoWire I2C_ALT(1);
 static bool g_backlightReady = false;
 static bool g_displayIdleOff = false;
@@ -1200,6 +1202,7 @@ static uint32_t g_bambuCameraLightRevision = 0, g_bambuCameraReplyMs = 0, g_bamb
 static char g_bambuCameraSession[24] = "";
 static char g_bambuCameraStatus[100] = "Camera stopped";
 static lv_obj_t *g_bambuCameraButton = nullptr;
+static lv_obj_t *g_bambuSoundLabel = nullptr;
 static lv_obj_t *g_bambuCameraOverlay = nullptr, *g_bambuCameraImage = nullptr;
 static lv_obj_t *g_bambuCameraCaption = nullptr, *g_bambuCameraLightLabel = nullptr;
 static lv_obj_t *g_bambuCameraLightState = nullptr, *g_bambuCameraLightDot = nullptr, *g_bambuCameraLightButton = nullptr;
@@ -5277,6 +5280,7 @@ static String buildWebConfigPage(const char *statusMsg) {
             "</div>");
   html += F("</form>");
   // ── System info + footer + JS ──
+  g_chimes.appendForm(html);
   buildWebSystemInfo(html);
   html += F("<footer class='vm-footer'>Netmilk Studio &middot; <a href='https://opensource.org/license/mit'>MIT License</a></footer>");
   buildWebJsBlock(html);
@@ -5947,6 +5951,35 @@ static void webConfigStopCaptiveDns() {
 }
 #endif
 
+static void handleWebChimeSettings() {
+  auto &server = g_webCfg.server;
+  Chimes::Settings next = g_chimes.settings;
+  if (server.hasArg("mute")) {
+    String value = server.arg("mute");
+    if (value != "0" && value != "1") { server.send(400, "text/plain", "Invalid mute value"); return; }
+    next.muted = value == "1";
+  }
+  if (server.hasArg("volume")) {
+    const String value = server.arg("volume");
+    bool valid = !value.isEmpty() && value.length() <= 3;
+    for (size_t i = 0; i < value.length(); ++i) valid &= isDigit(value[i]);
+    if (!valid || value.toInt() > 100) { server.send(400, "text/plain", "Invalid volume"); return; }
+    next.volume = value.toInt();
+  }
+  if ((server.hasArg("from") && !Chimes::Device::readTime(server.arg("from"), next.from)) ||
+      (server.hasArg("until") && !Chimes::Device::readTime(server.arg("until"), next.until))) {
+    server.send(400, "text/plain", "Use HH:MM for quiet hours"); return;
+  }
+  const auto cue = Chimes::parse(server.arg("preview").c_str());
+  if (server.hasArg("preview") && cue == Chimes::Kind::none) { server.send(400, "text/plain", "Unknown chime"); return; }
+  if (!g_chimes.save(next)) { server.send(500, "text/plain", "Could not save sound settings"); return; }
+  if (cue != Chimes::Kind::none && !g_chimes.request(cue)) {
+    server.send(409, "text/plain", "Sample unavailable. Check mute, volume and quiet hours."); return;
+  }
+  if (server.hasArg("form")) { webConfigRedirect("saved"); return; }
+  server.send(200, "application/json", g_chimes.status());
+}
+
 static void handleWebConfigGet() {
   sendWebConfigJson(200, true);
 }
@@ -6266,6 +6299,11 @@ static void ensureWebConfigServerStarted() {
     g_webCfg.server.onUi("/api/brightness", HTTP_POST, handleWebBrightnessApi);
     g_webCfg.server.onUi("/api/mac-stats", HTTP_POST, handleWebMacStatsPostApi, true);
     g_webCfg.server.onUi("/api/bambu", HTTP_POST, handleWebBambuPostApi);
+    g_webCfg.server.onUi("/api/bambu/chimes", HTTP_GET, [] {
+      g_webCfg.server.sendHeader("Cache-Control", "no-store");
+      g_webCfg.server.send(200, "application/json", g_chimes.status());
+    });
+    g_webCfg.server.onUi("/api/bambu/chimes", HTTP_POST, handleWebChimeSettings);
     g_webCfg.server.onUi("/api/bambu/camera", HTTP_GET, handleWebBambuCameraGetApi);
     g_webCfg.server.onUi("/api/bambu/camera", HTTP_POST, handleWebBambuCameraPostApi);
     g_webCfg.server.onUiNotFound([]() {
@@ -7718,6 +7756,7 @@ static void handleWebBambuPostApi() {
   if (extractJsonNumberField(body.c_str(), "\"estimatedFilamentLengthMm\"", value)) next.estimatedFilamentLengthMm = value;
 
   g_bambuPrint = next;
+  g_chimes.receive(body, next.connected);
   if (g_uiPageMode == UI_PAGE_BAMBU) g_uiNeedsRedraw = true;
   Serial.printf("[BAMBU][API] connected=%d status=%s progress=%d%% remain=%dm layer=%d/%d "
                 "speed=%d%% fan=%d%% wifi=%s filament=%s remain=%d%% error=%d hms=%d\n",
@@ -16030,12 +16069,18 @@ static BambuCameraControls::Button bambuCameraControlAt(int x, int y) {
 }
 
 static void bambuCameraSetPressed(bool pressed) {
-  if (g_bambuCameraButton)
+  if (g_bambuCameraButton && (!pressed || g_touch.cameraBtnDown == BambuCameraControls::open))
     lvglSetBgFlat(g_bambuCameraButton, pressed ? 0x00B828 : 0x00FF00);
 }
 
 static void bambuCameraActivate(BambuCameraControls::Button button) {
   switch (button) {
+    case BambuCameraControls::mute: {
+      auto settings = g_chimes.settings;
+      settings.muted = !settings.muted;
+      if (g_chimes.save(settings)) g_uiNeedsRedraw = true;
+      break;
+    }
     case BambuCameraControls::open: bambuCameraStart(); break;
     case BambuCameraControls::close: bambuCameraClose(); break;
     case BambuCameraControls::toggleLight:
@@ -16118,7 +16163,7 @@ static void lvglInitBambuUi() {
   g_bambuPrintUi.title = makeLabel(g_bambuPrintUi.header, "BAMBU LAB", lvglFontHeaderTitle(),
                                    t.headerText, 10, 3, 112);
   g_bambuPrintUi.stage = makeLabel(g_bambuPrintUi.header, "Waiting for Companion", lvglFontSmallBold(),
-                                   primaryText, 132, 1, 210);
+                                   primaryText, 132, 1, 155);
   lv_obj_set_height(g_bambuPrintUi.stage, 28);
   lvglStyleBambuHeaderBadge(g_bambuPrintUi.stage, primaryText);
   g_bambuPrintUi.status = makeLabel(g_bambuPrintUi.header, "OFFLINE", lvglFontSmallBold(),
@@ -16126,6 +16171,14 @@ static void lvglInitBambuUi() {
   lv_obj_set_height(g_bambuPrintUi.status, 28);
   lvglStyleBambuHeaderBadge(g_bambuPrintUi.status, 0xA8B0B8);
 
+  const auto &soundRect = BambuCameraControls::sound;
+  lv_obj_t *soundButton = lvglCreatePanel(g_bambuPrintUi.header, soundRect.width, soundRect.height,
+      soundRect.x, soundRect.y, lv_color_hex(0x29322D), 5);
+  g_bambuSoundLabel = lv_label_create(soundButton);
+  lv_obj_set_style_text_font(g_bambuSoundLabel, LV_FONT_DEFAULT, 0);
+  lv_obj_set_style_text_color(g_bambuSoundLabel, lv_color_white(), 0);
+  lv_label_set_text(g_bambuSoundLabel, g_chimes.settings.muted ? LV_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MID);
+  lv_obj_center(g_bambuSoundLabel);
   const auto &cameraRect = BambuCameraControls::camera;
   g_bambuCameraButton = lvglCreatePanel(g_bambuPrintUi.header, cameraRect.width, cameraRect.height,
       cameraRect.x, cameraRect.y, lv_color_hex(bambuAccent), 5);
@@ -16220,6 +16273,9 @@ static void lvglInitBambuUi() {
 }
 
 static void lvglUpdateBambuUi(bool force) {
+  if (g_bambuSoundLabel)
+    lvglSetLabelTextIfChanged(g_bambuSoundLabel, g_chimes.settings.muted ? LV_SYMBOL_MUTE : LV_SYMBOL_VOLUME_MID);
+
   bambuCameraUpdate();
   (void)force;
   if (!g_lvglBambuRoot) return;
@@ -20385,6 +20441,11 @@ static void runImuLoop() {}
 #endif
 
 void setup() {
+  g_chimes.begin([](bool on) {
+    return tcaSetBitOutputAndLevel(I2C_MAIN, 0x20, 7, on);
+  }, [](uint8_t reg, uint8_t value) {
+    return i2cWriteReg(I2C_MAIN, 0x18, reg, value);
+  });
   Serial.begin(SERIAL_BAUDRATE);
   delay(1200);
   preparePowerButtonPin();
@@ -20529,6 +20590,7 @@ void loop() {
     }
   }
 #endif
+  Chimes::poll();
   const uint32_t now = millis();
 #if TEST_DISPLAY && TEST_NTP && TEST_LVGL_UI && DISPLAY_BACKEND_ESP_LCD
   const bool cachedMotion = g_pageTransition.pending || g_pageTransition.active;

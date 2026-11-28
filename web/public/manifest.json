@@ -1,6 +1,6 @@
 {
   "name": "ScryBar",
-  "version": "v0.9.9",
+  "version": "v0.9.10",
   "new_install_prompt_erase": true,
   "builds": [
     {

@@ -64,6 +64,7 @@ void runLvglLoop(){
   ++presented;g_pageTransition.pacer.advance(clockUs,clockUs+13000);clockUs+=13000;
  }
 }
+namespace Chimes { static void poll() {} }
 #include "current_firmware_loop.inc"
 void reset(uint32_t now,bool active,bool pending=false){
  std::memset(calls,0,sizeof(calls));clockUs=now;waitedUs=waitCalls=presented=0;

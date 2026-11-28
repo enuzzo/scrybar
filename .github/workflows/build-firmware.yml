@@ -39,6 +39,8 @@ jobs:
           /tmp/touch-timing-test
           c++ -std=c++17 tests/bambu_camera_controls_test.cpp -o /tmp/camera-controls-test
           /tmp/camera-controls-test
+          c++ -std=c++17 tests/bambu_chimes_test.cpp -o /tmp/bambu-chimes-test
+          /tmp/bambu-chimes-test
 
       - name: Test display pacing, network history and HTTP isolation
         run: |

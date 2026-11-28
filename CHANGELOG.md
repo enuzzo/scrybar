@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-11-28
+
+### v0.9.10 (firmware r328) and Companion 0.3.17
+
+- Play four Bambu print milestones on the bar with persistent mute, volume and local quiet hours.
+- Confirm job transitions in the companion, preserve partial reports and suppress duplicate, advisory and reconnect sounds. [Bambu chimes](docs/bambu-lan-integration.md#event-sounds).
+
 ## 2026-11-18
 
 ### v0.9.9 (firmware r327) — first settings connection during Wi-Fi startup

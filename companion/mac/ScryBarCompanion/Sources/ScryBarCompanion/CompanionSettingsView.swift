@@ -284,10 +284,10 @@ struct SettingsView: View {
                     set: { model.setBambuSoundsEnabled($0) }
                 )) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Print event sounds")
+                        Text("Play print chimes on this Mac")
                             .font(CompanionTheme.Typography.label)
                             .foregroundStyle(CompanionTheme.textPrimary)
-                        Text("Play a sound for start, pause, errors, and completion.")
+                        Text("Use the Mac speaker for start, halfway, ten minutes left, and completion. Turn off to use ScryBar.")
                             .font(.system(size: 11.5))
                             .foregroundStyle(CompanionTheme.textTertiary)
                     }

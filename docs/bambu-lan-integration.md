@@ -8,7 +8,7 @@ ScryBar monitors a Bambu Lab printer through the macOS companion. Bambu Studio c
 Bambu Lab printer
   └─ MQTT over TLS, LAN port 8883
        └─ ScryBar Companion for macOS
-            ├─ event sounds on the Mac
+            ├─ job milestones and optional Mac audio
             └─ sanitized HTTP JSON → ScryBar /api/bambu
 ```
 
@@ -21,7 +21,7 @@ This split intentionally keeps the printer IP, serial number, LAN name, and LAN 
 3. Select **Search Again**. The companion first uses Bambu SSDP discovery on UDP port 2021. If the printer stays silent, it checks only the Mac's private local `/24` for the Bambu MQTT plus FTPS/camera service fingerprint.
 4. If the companion finds more than one printer, select the printer that you want to monitor. Discovery supplies its name, model, IP address, and serial number.
 5. On the printer, open its Network/WLAN settings and view the LAN access code. Enable LAN Only Mode or Developer Mode only if the installed firmware requires it, after reading the warning on the printer.
-6. Enter the access code, leave event sounds enabled if desired, then choose **Save & Connect**.
+6. Enter the access code, optionally enable Mac event sounds, then choose **Save & Connect**.
 7. Keep the companion running in the menu bar. It reconnects automatically after LAN interruptions. If DHCP changes the address, discovery updates the cached IP and reconnects the saved serial automatically.
 
 If discovery does not find the printer, select **Setup Help** in the companion. The same panel includes a new search action and a manual IP/serial fallback. Each printer serial has a separate access-code entry in macOS Keychain.
@@ -47,15 +47,24 @@ Printer reports are partial updates. The companion merges them into one current 
 
 ## Event sounds
 
-Sounds are emitted once per state transition by the macOS companion, not on the ESP32 speaker:
+Firmware **r328** plays four original cues through the ScryBar speaker. Companion **0.3.17** detects the milestones using MQTT telemetry and forwards them through the ordinary Bambu feed. Use the speaker icon on the Bambu page to mute the bar. Web settings include volume, local quiet hours and a sample button. Defaults are 35% volume and quiet from 22:00 until 08:00. Equal times disable the schedule. With quiet hours enabled, an unknown clock keeps playback silent.
 
-| Event | Trigger | macOS system sound |
+| Milestone | Trigger | Chime |
 |---|---|---|
-| Print started | transition into `RUNNING` | `Glass` |
-| Paused, blocked, or faulted | `PAUSE`, `print_error`, or a new HMS alert | `Basso` |
-| Print finished | transition into `FINISH` or `COMPLETED` | `Hero` |
+| Start | An identified job starts after idle or a previous completed job | Two rising notes |
+| Halfway | Progress crosses 50% | Three light notes |
+| Ten minutes left | A positive estimate crosses from above 10 minutes to 1–10 | Two spaced notes |
+| Finish | The same active or paused job reaches completion | A resolving arpeggio |
 
-The first status received after connecting establishes a baseline and stays silent, avoiding a false start sound when the companion opens during an existing print.
+The first real state after a connection establishes a silent baseline. Lifecycle transitions must hold for four seconds. Task and subtask IDs identify a job when available, with the name or G-code file as local-job evidence. Missing fields preserve previous telemetry. An ETA increase, a progress correction, resuming a print and repeated advisories stay silent. The Mac fallback is off by default. Enabling **Play print chimes on this Mac** directs the four cues to the Mac and suppresses the speaker cue in display snapshots.
+
+Each snapshot can carry an optional `chime` object with an opaque MQTT session UUID, increasing `sequence`, `kind` and Unix `expires`. The current snapshot is resent across busy delivery lanes. The first snapshot after boot, disconnect, session replacement or a feed gap greater than 15 seconds establishes the receiver watermark. Each subsequent event is consumed once, including expired or muted cues. Older displays ignore this field. A print first observed past halfway or already under ten minutes skips the corresponding cue.
+
+**Field diagnosis.** On a real print the earlier companion reported an online MQTT acknowledgement with status `OFFLINE`, then `RUNNING` 97 ms later. Two HMS pulses of about two seconds each changed the alert count from 0 to 1 and back while the printer remained connected, running and free of print errors. The earlier Core Audio records show repeated playback without per-event printer fields. The companion now logs changes to status, error code, HMS count and connectivity under `bambu-transitions`.
+
+**Audio hardware.** The ES8311 uses the shared I²C bus on GPIO 47/48 and I²S MCLK/BCLK/WS/DOUT on 7/15/46/45. TCA9554 bit 7 controls the NS4150B amplifier. The four original mono 16 kHz PCM clips occupy 52,768 bytes in flash. A worker supplies stereo DMA buffers and drains the final note before the amplifier is turned off. No microSD card is required. [Board schematic](https://files.waveshare.com/wiki/ESP32-S3-Touch-LCD-3.49/ESP32-S3-Touch-LCD-3.49-Schematic.pdf) · [Waveshare audio demo](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-3.49/blob/main/Examples/Arduino/08_Audio_Test/08_Audio_Test.ino)
+
+`GET /api/bambu/chimes` reports saved settings and completed PCM transfers. `POST /api/bambu/chimes` accepts form fields `mute` (0/1), `volume` (0–100), `from` and `until` (HH:MM), and an optional `preview` (`start`, `half`, `ten` or `finish`). Preview respects mute and quiet hours.
 
 ## HTTP payload sent to ScryBar
 
