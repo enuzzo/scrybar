@@ -37,8 +37,20 @@ assets/weather_icons/
 assets/weather_icons_min/
 assets/icy_tools-master/
 # Root screenshots/ is debug dumps — not for repo
-# assets/screenshots/ is the curated set for README + landing page
+# assets/screenshots/
+# Local mockup deliveries and original device captures contain personal device details.
+/output/
+/assets/readme_previews/info_panel.png
+/web/src/assets/screenshots/info_panel.png
+/docs/design/2026-10-23-mac-stats/device-r313*.png
+/docs/design/2026-10-23-mac-stats/device-r316*.png is the curated set for README + landing page
 /screenshots/
+# Local mockup deliveries and original device captures contain personal device details.
+/output/
+/assets/readme_previews/info_panel.png
+/web/src/assets/screenshots/info_panel.png
+/docs/design/2026-10-23-mac-stats/device-r313*.png
+/docs/design/2026-10-23-mac-stats/device-r316*.png
 
 # OS / editor files
 .DS_Store

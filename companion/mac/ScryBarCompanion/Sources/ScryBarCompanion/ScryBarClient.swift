@@ -9,6 +9,8 @@ struct CompanionCapabilities: Codable, Equatable, Sendable {
     let camera: Bool
     var artworkSize: Int? = nil
     var artworkMaxBodyBytes: Int? = nil
+    var lyrics: Bool? = nil
+    var lyricsMaxBodyBytes: Int? = nil
     static let legacy = Self(version: 1, product: "scrybar", feeds: ["now-playing", "bambu", "mac-stats"],
         maxBodyBytes: 262144, artwork: true, camera: true)
 }
@@ -40,6 +42,7 @@ actor ScryBarClient {
     private let uptime: @Sendable () -> TimeInterval
     private var lastSentArtworkIDByEndpoint: [String: String] = [:]
     private var lastArtworkUploadAtByEndpoint: [String: TimeInterval] = [:]
+    private var lastLyricsByEndpoint: [String: (String, TimeInterval)] = [:]
     private var capabilities: [String: (CompanionCapabilities, Date)] = [:]
     private var probes: [String: Task<CompanionCapabilities, Error>] = [:]
     init(transport: any CompanionHTTPTransport = CompanionURLTransport(),
@@ -79,6 +82,7 @@ actor ScryBarClient {
         capabilities[endpoint.addressKey] = nil
         lastSentArtworkIDByEndpoint[endpoint.addressKey] = nil
         lastArtworkUploadAtByEndpoint[endpoint.addressKey] = nil
+        lastLyricsByEndpoint[endpoint.addressKey] = nil
     }
     func send(_ payload: NowPlayingPayload, to endpoint: ScryBarEndpoint) async throws {
         let caps = try await negotiate(endpoint)
@@ -128,6 +132,8 @@ actor ScryBarClient {
             guard (200...299).contains(reply.status) else { throw URLError(.badServerResponse) }
             lastArtworkUploadAtByEndpoint[key] = uptime()
         }
+        // Lyrics are optional: their failure must not disturb metadata or cover state.
+        try? await sendLyrics(payload, caps: caps, endpoint: endpoint)
         if caps.product == "meguru" {
             lastSentArtworkIDByEndpoint[key] = artworkKey == nil ? nil : deliveryID
         } else if includeArtwork {
@@ -140,6 +146,24 @@ actor ScryBarClient {
         } else if deliveryID == nil {
             lastSentArtworkIDByEndpoint[key] = nil
         }
+    }
+    /// Lyrics follow their metadata once per track, then every 30 s so a display that
+    /// rebooted mid-song recovers them. Meguru matches them to the shown title/artist.
+    private func sendLyrics(_ payload: NowPlayingPayload, caps: CompanionCapabilities, endpoint: ScryBarEndpoint) async throws {
+        guard caps.product == "meguru", caps.lyrics == true, let lyrics = payload.lyrics else { return }
+        let key = endpoint.addressKey
+        let identity = "\(payload.title)\n\(payload.artist)\n\(lyrics.status.rawValue)\n\(lyrics.lines.count)"
+        if let last = lastLyricsByEndpoint[key], last.0 == identity, uptime() - last.1 < 30 { return }
+        let data = try LyricsWirePayload.make(lyrics, title: payload.title, artist: payload.artist,
+            isDemo: payload.isDemo ?? false, limit: min(32768, caps.lyricsMaxBodyBytes ?? 32768))
+        guard let url = endpoint.baseURL else { throw URLError(.badURL) }
+        var request = URLRequest(url: url.appending(path: "api/now-playing/lyrics"))
+        request.httpMethod = "POST"; request.httpBody = data; request.timeoutInterval = 3
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let reply = try await transport.send(request)
+        try Task.checkCancellation()
+        guard (200...299).contains(reply.status) else { throw URLError(.badServerResponse) }
+        lastLyricsByEndpoint[key] = (identity, uptime())
     }
     private static func artworkKey(_ identifier: String) -> String {
         var hash: UInt64 = 0xcbf29ce484222325

@@ -45,7 +45,11 @@ struct SourcePolicy: Sendable {
     }
 
     func allows(bundleID: String?) -> Bool {
-        switch Self.category(of: bundleID) {
+        allows(category: Self.category(of: bundleID))
+    }
+
+    func allows(category: SourceCategory) -> Bool {
+        switch category {
         case .music: return true
         case .browser: return !musicOnly && allowBrowsers
         case .videoPlayer: return !musicOnly && allowVideoPlayers
@@ -80,13 +84,62 @@ struct SourcePolicy: Sendable {
     }
 }
 
-/// Remembers only *that* something was hidden (category, never the title), for the status line.
-final class SourcePolicyLog: @unchecked Sendable {
-    static let shared = SourcePolicyLog()
-    private let lock = NSLock()
-    private var _lastHidden: SourceCategory?
-    var lastHidden: SourceCategory? {
-        get { lock.lock(); defer { lock.unlock() }; return _lastHidden }
-        set { lock.lock(); _lastHidden = newValue; lock.unlock() }
+/// Source state is independent of display connectivity and contains no blocked metadata.
+enum NowPlayingSourceStatus: Equatable, Sendable {
+    case unavailable
+    case playing
+    case paused
+    case excludedForPrivacy(SourceCategory)
+
+    var privacyCategory: SourceCategory? {
+        if case let .excludedForPrivacy(category) = self { return category }
+        return nil
+    }
+
+    var label: String {
+        switch self {
+        case .unavailable: return "No music source"
+        case .playing: return "Playing"
+        case .paused: return "Paused"
+        case .excludedForPrivacy: return "Privacy filter"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .unavailable: return "music.note"
+        case .playing: return "play.fill"
+        case .paused: return "pause.fill"
+        case .excludedForPrivacy: return "hand.raised.fill"
+        }
+    }
+
+    var privacyMessage: String? {
+        switch privacyCategory {
+        case .browser: return "Browser source excluded for privacy"
+        case .videoPlayer: return "Video source excluded for privacy"
+        case .music, .other: return "Source excluded for privacy"
+        case nil: return nil
+        }
+    }
+}
+
+/// A privacy reason travels with its own read, never through a process-global log.
+struct NowPlayingSourceSnapshot: Sendable {
+    var payload: NowPlayingPayload?
+    var hiddenCategory: SourceCategory? = nil
+
+    func status(policy: SourcePolicy) -> NowPlayingSourceStatus {
+        if let payload {
+            let bundle = SourcePolicy.bundleID(of: payload)
+            guard policy.allows(bundleID: bundle) else {
+                guard let bundle, !bundle.isEmpty else { return .unavailable }
+                return .excludedForPrivacy(SourcePolicy.category(of: bundle))
+            }
+            guard payload.inSync else { return .unavailable }
+            return payload.isPlaying ? .playing : .paused
+        }
+        guard let hiddenCategory, !policy.allows(category: hiddenCategory) else { return .unavailable }
+        return .excludedForPrivacy(hiddenCategory)
     }
 }

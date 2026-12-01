@@ -88,6 +88,7 @@ struct NowPlayingPopoverView: View {
     @State private var measuredContentHeight: CGFloat = 0
 
     private var payload: NowPlayingPayload { model.currentPayload }
+    private var sourceStatus: NowPlayingSourceStatus { model.nowPlayingSourceStatus }
     private var hasDevice: Bool { model.selectedEndpoint != nil }
     private var deviceConnected: Bool { model.selectedEndpointIsConnected }
     private var deviceStatus: String {
@@ -189,27 +190,12 @@ struct NowPlayingPopoverView: View {
                 }
             }
 
-            // Status row
-            HStack(spacing: 8) {
-                HStack(spacing: 3) {
-                    Image(systemName: payload.isPlaying ? "play.fill" : "pause.fill")
-                        .font(.system(size: 8))
-                    Text(payload.isPlaying ? "Playing" : "Paused")
-                        .font(.system(size: 10, weight: .medium))
-                }
-                .foregroundStyle(payload.isPlaying ? CompanionTheme.success : CompanionTheme.textTertiary)
-
-                HStack(spacing: 3) {
-                    Circle()
-                        .fill(deviceConnected ? CompanionTheme.success : (hasDevice ? CompanionTheme.warning : CompanionTheme.textDisabled))
-                        .frame(width: 5, height: 5)
-                    Text(deviceStatus)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(CompanionTheme.textTertiary)
-                }
-
-                Spacer()
-            }
+            NowPlayingStatusSection(
+                sourceStatus: sourceStatus,
+                hasDevice: hasDevice,
+                deviceConnected: deviceConnected,
+                deviceStatus: deviceStatus
+            )
 
             // ── Mac Stats section ─────────────────────────────────────────
             Divider()
@@ -273,6 +259,53 @@ struct NowPlayingPopoverView: View {
         let m = total / 60
         let s = total % 60
         return String(format: "%d:%02d", m, s)
+    }
+}
+
+struct NowPlayingStatusSection: View {
+    let sourceStatus: NowPlayingSourceStatus
+    let hasDevice: Bool
+    let deviceConnected: Bool
+    let deviceStatus: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                HStack(spacing: 3) {
+                    Image(systemName: sourceStatus.symbol)
+                        .font(.system(size: 8))
+                    Text(sourceStatus.label)
+                        .font(.system(size: 10, weight: .medium))
+                }
+                .foregroundStyle(sourceStatus.privacyCategory != nil ? CompanionTheme.warning :
+                    (sourceStatus == .playing ? CompanionTheme.success : CompanionTheme.textTertiary))
+
+                HStack(spacing: 3) {
+                    Circle()
+                        .fill(deviceConnected ? CompanionTheme.success : (hasDevice ? CompanionTheme.warning : CompanionTheme.textDisabled))
+                        .frame(width: 5, height: 5)
+                    Text(deviceStatus)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(CompanionTheme.textTertiary)
+                }
+                Spacer(minLength: 0)
+            }
+
+            if let message = sourceStatus.privacyMessage {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(message)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(CompanionTheme.warning)
+                    Text("Titles and artwork from this source are not shared.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(CompanionTheme.textSecondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 

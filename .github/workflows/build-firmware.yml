@@ -113,11 +113,8 @@ jobs:
       - name: Prepare secrets
         run: |
           cp .github/ci-secrets.h secrets.h
-          # DOOM is disabled in CI builds (no redistributable WAD).
-          # Stub file keeps .incbin from failing; DOOM_SPIKE_ENABLED=0 strips all DOOM code.
-          printf 'IWAD\x00\x00\x00\x00\x0c\x00\x00\x00' > src/doom/doom1.wad
-          # Disable DOOM for web-flasher firmware
-          echo "-DDOOM_SPIKE_ENABLED=0" > build_opt.h
+          # The public build uses the same WAD-free configuration as a fresh checkout.
+          grep -Fxq -- '-DDOOM_SPIKE_ENABLED=0' build_opt.h
 
       - name: Build firmware
         run: |

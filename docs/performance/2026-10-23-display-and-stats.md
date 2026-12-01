@@ -106,7 +106,7 @@ insets keep peak strokes inside the widget. Measured real receipt intervals were
 r312 staging experiment was removed.
 
 The [native before/after proof](../design/2026-10-23-mac-stats/network-continuity-before-after.png)
-and [r313 live device framebuffer](../design/2026-10-23-mac-stats/device-r313.png)
+and r313 live device framebuffer (private capture)
 were visually inspected. A second capture after a complete quiet minute confirms
 normal trace continuity without benchmark traffic; gaps still represent unavailable
 samples. Optical panel inspection and the owner's confirmation of the revised graph

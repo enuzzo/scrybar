@@ -109,6 +109,100 @@ Current production direction:
 - Fallback providers: `TidalNowPlayingProvider` (TIDAL local cache parsing), `MusicNowPlayingProvider` (Music.app AppleScript).
 - Firmware sync badge is freshness-based: keep content visible, but flip sync state when payload refresh stops.
 
+### Mandatory Now Playing privacy policy (2026-10-19)
+
+- Binding owner decision for every future Companion and firmware change: studio
+  displays may expose Now Playing only from Apple Music (`com.apple.Music`),
+  Spotify (`com.spotify.client`) and TIDAL (`com.tidal.desktop`). Colleagues and
+  clients must never see what somebody watches.
+- VLC, IINA, QuickTime, TV, Safari/Chrome/Firefox/Arc and other browsers, YouTube,
+  YouTube Music and unknown/missing sources must never reach a display, a log or
+  a cover-art search in this setup. YouTube Music belongs to `browser`, not `music`.
+- `SourcePolicy.swift` defines `music`, `browser`, `videoPlayer`, `other`.
+  `sourcePolicy.musicOnly` defaults to true in every build when unset;
+  `sourcePolicy.allowBrowsers` and `sourcePolicy.allowVideoPlayers` default to false.
+  PRIVACY settings disable both extras while music-only is on. Saved choices
+  persist; switching music-only off also admits `other`, even with extras off.
+  Opt-out settings are incompatible with the mandatory studio configuration.
+- `SystemNowPlayingProvider` gates by bundle ID before artwork resolution/cache,
+  iTunes Search or metadata logging. `AppModel.refreshPayload` gates every
+  provider again. Blocked sessions produce an empty placeholder and the status
+  `Hidden for privacy`; `SourcePolicyLog` retains only the category, never the title.
+  New providers need the same early gate before lookups, not just the final check.
+- Recommendation only, not implemented: add an independent music-source allowlist
+  at ScryBar firmware ingestion, before metadata logging/artwork handling. Clear
+  the old title/cover for blocked or unknown sources and continue accepting empty
+  clearing placeholders. Current firmware still trusts the Companion's filter.
+  See the [decision](decisions.md#2026-10-19--mandatory-music-only-studio-privacy-and-optional-tv-push)
+  and [protocol recommendation](../docs/companion-multidevice-v1.md#recommended-firmware-defence-not-implemented).
+
+### Studio TV destination and cover URL
+
+- Optional third destination: `YakamozPush.swift`, controlled by STUDIO TV settings.
+  `yakamoz.enabled` defaults to false; `yakamoz.url` stores the configurable HTTPS
+  endpoint, documented only as `https://<HOST>/api/musica_push`.
+- Push key `<API_KEY>` stays in Keychain service
+  `com.netmilk.ScryBarCompanion.yakamoz`, account `push-key`, and is sent as
+  `X-Yakamoz-Key`. No private endpoints or keys belong in versioned files.
+- With Auto-send enabled, TV push consumes the already filtered current payload;
+  it sends on change and every 10 seconds while a nonempty permitted track exists.
+  When no permitted session exists, send `{"bundleId":"none"}` to clear the previous track.
+  The TV server has an independent music-only allowlist and a documented 30-second
+  silence expiry; receiver state is separate from local Companion verification.
+- `NowPlayingPayload.webArtworkURL` (unreleased `092b279d`) retains the public URL
+  of the actual resolved cover, including matched TIDAL editions or iTunes fallback.
+  TV push prefers it. `NowPlayingWirePayload` is unchanged: this internal field
+  is not transmitted to ScryBar/Meguru.
+
+### Companion package boundary (2026-10-19)
+
+- `e68add4` implements privacy/TV push as `0.3.9 (44)`; `da6bf78` adds
+  `companion/mac/ScryBarCompanion-0.3.9.dmg`. The owner reports it installed in
+  `/Applications`. The implementation session reports 44/44 Swift tests passed,
+  including six source-policy tests; the documentation pass does not rerun them.
+- `092b279d` is after the DMG and remains unreleased. Next package: `0.3.10`.
+  Source version metadata still says `0.3.9 (44)` until that release bump; it is
+  not proof that a rebuilt executable matches the 0.3.9 DMG.
+- Published baseline remains Companion `0.3.5 (40)` with ScryBar `v0.9.4 / r307`;
+  that older Companion predates the privacy rule. Local packaging/owner-reported
+  installation does not establish publication or fresh physical acceptance.
+
+### Earlier multi-display source checkpoint (2026-10-19, before 0.3.9)
+
+- Source version: `0.3.8 (43)`; published baseline remains `0.3.5 (40)` with ScryBar
+  `v0.9.4 / r307`. The retained `companion/mac/ScryBarCompanion-0.3.7.dmg` packages
+  the earlier `0.3.7 (42)` Apple Silicon candidate. No 0.3.8 package, tag or public
+  release accompanies this source checkpoint.
+- `DisplayTargetStore` persists selection in `displayTargets.v1`, migrates the
+  old manual target, merges Bonjour identity with address updates, and keeps
+  disabled devices disabled. Discovery browses `_scrybar._tcp` and `_meguru._tcp`;
+  Meguru TXT requires `product=meguru`, `protocol=1`.
+- `DisplayDelivery` owns independent destination/feed tasks. `GET /api/companion`
+  negotiates protocol v1; only ScryBar/manual HTTP 404/405 permits legacy fallback.
+  Metadata requests time out after 2 seconds, snapshots older than 15 seconds
+  are dropped, and connected status ages out after 8 seconds without success.
+- Meguru artwork uses a separate RGB565 binary POST and resolution-aware cache:
+  legacy 150 px / 45000 bytes, or negotiated 512 px / 524288 bytes. Metadata stays
+  within 16 KiB and never embeds HD pixels. ScryBar keeps its 150 px JSON format.
+  Known TIDAL cover URLs prefer a 640 px source; opaque system identifiers use
+  local TIDAL metadata only when title and artist match. Mock payloads identify
+  themselves with `isDemo:true`.
+- One Bambu connection and camera stream serve all viewers. Independent 5-second
+  leases and frame revisions isolate displays. Persisted command revisions prevent
+  restart replay; Meguru light commands require valid timestamps and a maximum
+  5-second TTL. ON retries expire, OFF cleanup remains durable, and actual
+  `lights_report` telemetry confirms state. Printer credentials stay in Keychain;
+  reads run off the main thread. There are no print or playback control commands.
+- The launch scene uses an uninserted `MenuBarExtra`; AppDelegate retains the real
+  status item/popover. Icon Composer files under `companion/assets/icon-proposals/`
+  remain proposals; the bundled `AppIcon.icns` is unchanged.
+- Full protocol and dated local evidence: `docs/companion-multidevice-v1.md`.
+  Historical installation/device reports are not fresh physical acceptance.
+  The 2026-10-19 validation outcome is recorded in `CHANGELOG.md`.
+- Six obsolete tracked DMGs (0.2.4 and 0.3.1 through 0.3.5) are removed from the
+  current tree, with their history retained. Untracked `output/` is deliberately
+  outside the checkpoint; do not stage or delete its unknown contents.
+
 ### macOS 15.4+ MediaRemote Entitlement Restriction
 
 **Critical:** macOS 15.4 blocks unsigned apps from using `MediaRemote.framework` C function APIs (`MRMediaRemoteGetNowPlayingInfo`, etc.). Calls return `Operation not permitted` (error code 3). The notification registration API (`MRMediaRemoteRegisterForNowPlayingNotifications`) is silently accepted but notifications never fire.
@@ -131,9 +225,12 @@ Key classes: `MRNowPlayingRequest` (static), `MRContentItem` (returned by `.loca
 | Source | Format | Action |
 |--------|--------|--------|
 | Apple Music | Direct HTTPS URL | Use as-is |
-| Apple Podcasts | Template URL (`{w}x{h}bb.{f}`) | Expand to `600x600bb.jpg` |
-| TIDAL | Opaque hex hash | Fallback to iTunes Search API |
-| Others | Unknown | Fallback to iTunes Search API |
+| Spotify | URL/identifier exposed by the permitted session | Resolve URL when available; otherwise iTunes fallback |
+| TIDAL | Often an opaque hex hash | Match local title/artist to the actual TIDAL edition first; otherwise iTunes fallback |
+| Browser, video player or other/unknown | Blocked by studio policy | No artwork resolution, cache or search |
+
+URL-template expansion remains a resolver capability, not permission to expose
+Podcasts or any other source outside the three music-app bundle IDs.
 
 iTunes Search API fallback: `https://itunes.apple.com/search?term=ARTIST+TITLE&media=music&limit=1` → `artworkUrl100` → replace `100x100` with `600x600`.
 
@@ -152,30 +249,23 @@ Bump `CURRENT_PROJECT_VERSION` in `project.yml` for every release.
 
 ### Companion DMG Export (CLI)
 
-Build Release + create drag-to-install DMG without Xcode GUI:
+Build a universal Release app and drag-to-install DMG without Xcode GUI, from
+the repository root:
 
 ```bash
-cd companion/mac/ScryBarCompanion
-
-# 1. Build Release (ad-hoc signed)
-xcodebuild -project ScryBarCompanion.xcodeproj \
-  -scheme ScryBarCompanion -configuration Release \
-  -derivedDataPath build \
-  CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
-
-# 2. Create DMG with Applications symlink
-APP=build/Build/Products/Release/ScryBarCompanion.app
-STAGING=/tmp/scrybar-dmg-staging
-rm -rf "$STAGING" && mkdir -p "$STAGING"
-cp -R "$APP" "$STAGING/"
-ln -s /Applications "$STAGING/Applications"
-hdiutil create -volname "ScryBar Companion" \
-  -srcfolder "$STAGING" -ov -format UDZO \
-  ../ScryBarCompanion-<VERSION>.dmg
-rm -rf "$STAGING"
+./script/build_companion_dmg.sh
 ```
 
-Output lands in `companion/mac/ScryBarCompanion-<VERSION>.dmg`.
+Output lands in root `dist/ScryBarCompanion-<VERSION>.dmg`; the script does not
+export a loose app bundle into the repository. Version comes from `project.yml`.
+Derived data defaults to a temporary `.noindex` directory outside Dropbox;
+`SCRYBAR_DERIVED_DATA` overrides it. The debug helper `script/build_and_run.sh`
+uses a separate temporary `.noindex` directory by default.
+
+Keep only the current distributable DMG in `dist/` and the current installed app
+at `/Applications/ScryBarCompanion.app`. Old bundles and DMGs are preserved as
+ZIP files under `archive/companion/2026-10-23-cleanup/`; archive superseded
+packages before moving them out of the available builds.
 
 Signing notes:
 
@@ -198,7 +288,7 @@ Wi-Fi direct/provisioning behavior:
 - Setup AP mode is `2.4 GHz` only by hardware/network stack constraints.
 - New credentials can be provisioned from web UI scan (`GET /api/wifi/scan`) and saved to runtime known list in NVS.
 - Runtime credentials persist across reboot/reflash, and are cleared only when NVS is erased.
-- Setup URL in AP mode is canonical: `http://192.168.4.1:8080` (also exposed via QR endpoint `GET /api/wifi/setup-qr.svg`).
+- Setup URL in AP mode: `http://<DEVICE_IP>:<PORT>`; use the device-provided address exposed via QR endpoint `GET /api/wifi/setup-qr.svg`.
 - Captive portal probes are redirected, but popup behavior is OS-dependent; docs and operators should treat QR/direct URL as authoritative.
 - The Wi-Fi scan API waits up to 6.5 seconds for the radio and reports a timeout or driver failure separately. The HTTP worker waits while the display continues to service input.
 
@@ -585,7 +675,45 @@ Remaining independent `g_` globals (35) are pre-existing struct instances (`g_we
 Key settings:
 
 - `LV_COLOR_16_SWAP=1` in `lv_conf.h` (AXS15231B byte order)
-- `full_refresh=1` in display driver (rotation stability)
+- `full_refresh=0` in the current display driver: LVGL copies invalid regions
+  into the logical canvas; the physical driver still transfers the full canvas.
+
+### Display performance and Stats (r316, 2026-10-23)
+
+- `src/lvgl_updates.h` compares exact local style overrides and label text before
+  setters. Preserve null and same-owned-pointer text refresh semantics.
+- Refresh/animation timers use 16 ms during page motion; register the display's
+  refresh timer explicitly because Arduino's cached LVGL library can retain a
+  different compile-time default.
+- Adjacent supported pages use two temporary native-order PSRAM snapshots
+  (440,320 bytes total). A strip is composed with contiguous copies through the
+  existing two 64-row DMA buffers. Snapshot preparation remains separate work;
+  values freeze during a gesture and refresh when LVGL regains ownership.
+- Never reuse a DMA strip while a transfer is in flight. Keep the AXS15231B
+  sequential RAMWR/RAMWRC strip path;
+  its QSPI implementation does not support arbitrary skipped dirty windows.
+- Arduino ESP32 3.3.6 uses IDF 5.5.2. Its SPI LCD callback discards the Boolean
+  yield result, so `onDisplayFlushDone` explicitly requests the deferred ISR yield
+  and returns false after handling it locally. Do not remove this workaround
+  based solely on the callback's documented return contract.
+- Stats concept 2 adds a shared-scale 60-second network history using monotonic
+  receipt time. r316 uses raw XY samples, not NOW-relative one-second bins:
+  those bins could discard peaks and change the scale as the clock moved.
+  Known endpoints connect at actual spacing; explicit unknowns stay gaps, zero
+  stays zero; host/scope changes or stale gaps clear continuity. Scroll updates
+  every 200 ms. A chart-local callback preserves isolated known indicators that
+  LVGL 8 scatter otherwise omits. Optional fields reset on every snapshot.
+- The page orchestrator admits valid Stats at the 200 ms chart deadline, not
+  only when the wall clock changes. Waiting Stats retain the normal idle guard.
+  `SNAP` counts accepted serial bytes and reports stalls rather than claiming
+  that discarded bytes were sent.
+- `NETGRAPH` is an on-demand read-only diagnostic: bounded sample ages, rates and
+  validity flags, with no host/app/destination identifiers. Follow-up evidence:
+  `docs/performance/2026-10-23-network-scroll.md`.
+- `PERF` and bounded `PERFBENCH 5..30` distinguish rendering, transfers and active
+  motion intervals. Hardware measurements, scope and acceptance limits are in
+  `docs/performance/2026-10-23-display-and-stats.md`. Do not generalize one page
+  transition workload into a universal 60 FPS claim.
 
 ## Display Orientation
 
@@ -858,7 +986,7 @@ python3 tools/capture_snapshot.py --port <PORT> --out-dir screenshots
 
 ```bash
 ls /dev/cu.usbmodem*
-# Typical: /dev/cu.usbmodem14101
+# Use the verified device port as <PORT> in commands below
 ```
 
 If the device is not found, check:

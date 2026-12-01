@@ -58,7 +58,14 @@ enum BambuRecoveryScanPolicy {
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published var providerKind: ProviderKind = .system
+    @Published var providerKind: ProviderKind = .system {
+        didSet {
+            guard oldValue != providerKind else { return }
+            nowPlayingReadRevision &+= 1
+            nowPlayingSourceStatus = .unavailable
+            currentPayload = .placeholder(source: providerKind.rawValue)
+        }
+    }
     @Published var discoveryStatus = "Starting discovery…"
     @Published var discoveredEndpoints: [ScryBarEndpoint] = []
     @Published private(set) var displayTargets: [DisplayTarget] = []
@@ -66,10 +73,15 @@ final class AppModel: ObservableObject {
     private var displayStore = DisplayTargetStore()
     private let delivery = DisplayDelivery()
     let yakamoz = YakamozPush()   // optional studio TV destination (off until configured)
+    private let lyricsProvider = LyricsProvider()
+    private var lyricsTrack: String?
+    private var lyricsResult: LyricsResult?
+    private var lyricsTask: Task<Void, Never>?
     @Published var yakamozStatus = "Off"
     @Published var manualHost = UserDefaults.standard.string(forKey: "manualHost") ?? ""
     @Published var manualPort = UserDefaults.standard.string(forKey: "manualPort") ?? "8080"
     @Published var currentPayload = NowPlayingPayload.placeholder(source: ProviderKind.system.rawValue)
+    @Published private(set) var nowPlayingSourceStatus: NowPlayingSourceStatus = .unavailable
     @Published var autoSendEnabled: Bool = {
         if UserDefaults.standard.object(forKey: "autoSendEnabled") == nil { return true }
         return UserDefaults.standard.bool(forKey: "autoSendEnabled")
@@ -128,6 +140,8 @@ final class AppModel: ObservableObject {
     private let bambuMonitor = BambuPrinterMonitor()
     private let bambuDiscovery = BambuPrinterDiscovery()
     private var pollTask: Task<Void, Never>?
+    private var nowPlayingReadRevision: UInt64 = 0
+    private let nowPlayingReadLock = NSLock()
     private var macStatsPollTask: Task<Void, Never>?
     private var lastBambuDiscoveryStartedAt: Date?
     private var requestedKeychainSerial: String?
@@ -448,6 +462,9 @@ final class AppModel: ObservableObject {
         // Snapshot providers off the main thread to avoid blocking UI
         // (MediaRemoteBridge uses semaphores that block the calling thread)
         let kind = providerKind
+        nowPlayingReadRevision &+= 1
+        let readRevision = nowPlayingReadRevision
+        let readLock = nowPlayingReadLock
         let provider: any NowPlayingProviding
         switch kind {
         case .system: provider = systemProvider
@@ -455,18 +472,22 @@ final class AppModel: ObservableObject {
         case .music: provider = musicProvider
         }
 
-        let payload: NowPlayingPayload? = await Task.detached(priority: .userInitiated) {
-            provider.snapshot()
+        let observation = await Task.detached(priority: .userInitiated) {
+            readLock.withLock { provider.sourceSnapshot() }
         }.value
+        guard readRevision == nowPlayingReadRevision, kind == providerKind else { return }
+        let payload = observation.payload
+        nowPlayingSourceStatus = observation.status(policy: .current)
 
         // Second check for every provider (Music.app, TIDAL, mock): nothing outside the policy reaches a display.
         let allowed = payload.map { SourcePolicy.current.allows(bundleID: SourcePolicy.bundleID(of: $0)) } ?? false
-        if let payload, allowed {
+        if var payload, allowed {
+            payload.lyrics = lyrics(for: payload)
             currentPayload = payload
             lastSendStatus = "Payload updated at \(DateFormatter.shortTime.string(from: payload.updatedAt))"
-        } else if payload != nil || SourcePolicyLog.shared.lastHidden != nil {
+        } else if nowPlayingSourceStatus.privacyCategory != nil {
             currentPayload = NowPlayingPayload.placeholder(source: kind.rawValue)
-            lastSendStatus = "Hidden for privacy: the playing app is not an allowed music source."
+            lastSendStatus = nowPlayingSourceStatus.privacyMessage ?? "Source excluded for privacy"
         } else {
             currentPayload = NowPlayingPayload.placeholder(source: kind.rawValue)
             switch kind {
@@ -478,6 +499,31 @@ final class AppModel: ObservableObject {
                 lastSendStatus = "Mock provider has no payload."
             }
         }
+    }
+
+    /// Lyrics for an allowed, real track: cached per track, looked up once in the background.
+    /// Called only after `SourcePolicy` admitted the payload.
+    private func lyrics(for payload: NowPlayingPayload) -> LyricsResult? {
+        guard LyricsProvider.enabled, payload.title != "—", !payload.title.isEmpty, !payload.artist.isEmpty else {
+            lyricsTask?.cancel(); lyricsTrack = nil; lyricsResult = nil; return nil
+        }
+        let track = "\(payload.title)\n\(payload.artist)"
+        if track == lyricsTrack { return lyricsResult }
+        lyricsTask?.cancel(); lyricsTrack = track; lyricsResult = nil
+        let provider = lyricsProvider
+        let (title, artist, album, duration) = (payload.title, payload.artist, payload.album, payload.durationSec)
+        lyricsTask = Task { [weak self] in
+            // A network failure returns nil: retry on a later poll of the same track.
+            for attempt in 0..<3 {
+                if let found = await provider.lyrics(artist: artist, title: title, album: album, duration: duration) {
+                    guard !Task.isCancelled, let self, self.lyricsTrack == track else { return }
+                    self.lyricsResult = found; return
+                }
+                guard !Task.isCancelled else { return }
+                try? await Task.sleep(for: .seconds(10 * (attempt + 1)))
+            }
+        }
+        return nil
     }
 
     private func startMacStatsPolling() {

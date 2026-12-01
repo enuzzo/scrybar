@@ -85,8 +85,8 @@ bytes, SHA-256 `081154f26dd869d97605387361052ba603c667fd3ecdac1da6aa4903311da8b6
 All 196 firmware source hashes match the compiled source manifest. The installed
 app's flash hash was verified; the write touched only the app partition.
 
-The [16 before captures](../design/2026-10-23-mac-stats/device-r313-sequence.png)
-and [16 final captures](../design/2026-10-23-mac-stats/device-r316-sequence.png)
+The 16 before captures (private capture)
+and 16 final captures (private capture)
 were visually compared. In the final sequence, known crests remain connected
 and past observations move coherently to the left. The automatic scale changes
 from 6.2 to 5.6 MB/s when the old real maximum expires, as intended. Every accepted

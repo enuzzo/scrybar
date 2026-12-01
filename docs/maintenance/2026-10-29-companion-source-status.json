@@ -1,0 +1,89 @@
+{
+  "date": "2026-10-29",
+  "version": "0.3.16",
+  "build": 54,
+  "tests": {
+    "passed": 99,
+    "failed": 0,
+    "suite": "Swift fixtures; live source/delivery probes opt-in and disabled"
+  },
+  "visual_fixtures": {
+    "native_swiftui_component": true,
+    "logical_width": 360,
+    "scale": 2,
+    "states": [
+      "browser-connected",
+      "video-connected",
+      "unknown-disconnected",
+      "playing-connected",
+      "paused-connected",
+      "unavailable-connected"
+    ],
+    "all_six_inspected": true,
+    "actual_popover_screenshot": false
+  },
+  "package": {
+    "version": "0.3.16",
+    "build": 54,
+    "dmg_bytes": 9049225,
+    "dmg_sha256": "1e6640c694ae9602e55404caaec7a523a99d421830163c85b930270458e3dc02",
+    "architectures": "x86_64 arm64",
+    "dmg_integrity": "PASS",
+    "read_only_mount_signature": "PASS",
+    "all_mounted_entries_equal_build": true,
+    "app_entries_verified": 14
+  },
+  "installation": {
+    "version": "0.3.16",
+    "build": 54,
+    "normal_quit": true,
+    "signature": "PASS",
+    "all_installed_bytes_equal_build": true,
+    "app_instances": 1,
+    "executable_sha256": "a10618e680e177c8b7bfb0d0cf98845e8b6da373fddd87ab54ace7b9097d6558",
+    "rollback_app_zip_crc_and_bytes": "PASS",
+    "rollback_dmg_zip_crc_and_bytes": "PASS",
+    "old_app_sha256": "8ac847984a2251d417191cb28828ae30907638aa05e53d0072ce4e6b3ca0cf9d",
+    "old_dmg_sha256": "25cb9876d8437da91e5f054078fb7218bb398f7d027431ca3b6bb6d02e9aca96",
+    "latest_dmg_sha256": "1e6640c694ae9602e55404caaec7a523a99d421830163c85b930270458e3dc02",
+    "source_policy_changed": false
+  },
+  "live_devices": {
+    "version": "0.3.16",
+    "build": 54,
+    "device_readings": [
+      {
+        "product": "scrybar",
+        "http": 200,
+        "isPlaying": true,
+        "inSync": true,
+        "displayInSync": true,
+        "ageMs": 858,
+        "artworkWidth": 150,
+        "artworkHeight": 150,
+        "request_ms": 132.4
+      },
+      {
+        "product": "meguru",
+        "http": 200,
+        "receivedNowPlaying": true,
+        "receivedMacStats": true,
+        "artworkExpected": true,
+        "artworkReady": true,
+        "artworkReceivedSize": 512,
+        "request_ms": 241.5
+      }
+    ],
+    "source_policy": {
+      "music_only": true,
+      "allow_browsers": false,
+      "allow_video_players": false
+    },
+    "manual_posts": false,
+    "firmware_writes": false,
+    "playback_commands": false
+  },
+  "public_release_uploaded": false,
+  "source_policy_changed": false,
+  "firmware_changed": false
+}

@@ -1,0 +1,39 @@
+{
+  "kind": "native LVGL 8.3.11, synthetic samples using device receipt-interval pattern",
+  "frames_checked": 49,
+  "themes": [
+    "cathode-ray",
+    "cyberpunk-2077",
+    "minimal-brutalist-mono",
+    "mint-protocol",
+    "scrybar-default",
+    "tokyo-transit",
+    "toxic-candy"
+  ],
+  "accepted_samples": 55,
+  "phases_ms": [
+    0,
+    200,
+    400,
+    600,
+    710,
+    840,
+    1000
+  ],
+  "before": {
+    "same_raw_peak": 1000,
+    "drawn_peak_min": 514.406,
+    "drawn_peak_max": 1000,
+    "new_samples_during_sweep": 0
+  },
+  "after": {
+    "peak_stable": true,
+    "rates_and_validity_unchanged": true,
+    "x_rigid_translation": true
+  },
+  "isolated_indicator": {
+    "roi_changed_pixels_per_theme": 9,
+    "themes_checked": 7
+  },
+  "transition_pixel_comparisons": 98
+}

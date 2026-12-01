@@ -529,3 +529,82 @@ Entry format:
 - Replace the twelve-loop release bridge with a 70 ms gap since the last valid contact, shared by page gestures and camera buttons. Rendering and network work must not change release timing.
 - Compute gesture duration from first to last contact, excluding release debounce. A recognized horizontal page drag has no three-second expiry; retain distance, direction, overlay and navigation cooldown guards.
 - Validation: host tests cover delayed release processing and millis wraparound; r307 compiled, flashed and identified on the physical display, and the user confirmed page swiping works again.
+
+
+## 2026-09-10 — r308: Bounded display inactivity
+
+- Screensaver after five minutes, backlight off after fifteen minutes total, on USB and battery. Open QR overlays cannot suspend protection; companion telemetry does not count as user input.
+- Use the validated touch path with a 40 ms qualification and a 30 s maximum continuous contact; remove raw touch and IMU wake paths. Preserve the fresh millis snapshot and unsigned wraparound arithmetic. Central backlight writes respect idle-off, including live brightness updates.
+- Verification: host tests for isolated touch frames, stuck contact, release/rearm and timer rollover; existing touch timing and camera control tests passed. Firmware compiled and uploaded with hash verification. On physical r308, diagnostic inactivity aging crossed 300000 ms with QR open and produced the cow framebuffer; crossing 900000 ms reported backlight=0. Serial wake restored backlight=100. Physical finger wake and overnight endurance require separate observation.
+
+
+## 2026-10-19 — Save the multi-display Companion and r308 source checkpoint
+
+- Context: Multi-display Companion work, Bambu changes, r308 display-idle changes,
+  icon proposals and old-DMG removals remained uncommitted. Preserve the work in
+  separate logical commits without pushing, tagging or declaring a new release.
+- Decision: Keep one Companion (`0.3.8 (43)` sources, unchanged bundle identity and
+  printer Keychain namespace) for ScryBar and Meguru. Persist target identity and
+  selection; negotiate real capabilities and isolate destination/feed requests.
+  Keep ScryBar's legacy transport and send Meguru RGB565 artwork separately,
+  using 512 px only with an advertised budget and 150 px as the fallback.
+- Bambu: Share one printer stream through independent camera leases. Persist
+  consumed light revisions, reject stale commands and stop ON retries on expiry
+  or viewer loss; retain OFF cleanup and actual-state confirmation. Read saved
+  credentials off the main thread. No new print/playback controls are implied.
+- Firmware: Retain the existing r308 / 2026-09-10 identity and its 5-minute saver,
+  15-minute backlight-off policy, qualified touch, stuck-contact bound and serial
+  diagnostics. Saving sources does not imply a new flash or firmware release.
+- Assets/packages: Retain the PNG and Icon Composer proposals without replacing
+  the active app icon. Keep the earlier 0.3.7 (42) candidate DMG; remove only the
+  six already-deleted tracked DMGs from the current tree. Leave `output/` untouched
+  and untracked. Git history retains the removed packages.
+- Verification: All 38 Swift tests pass with the native engine and access to the
+  macOS test-pasteboard service; all three host C++ tests pass. The default engine's
+  signing failure and the sandboxed pasteboard failure are recorded in
+  `CHANGELOG.md`. No implementation or test changes were made to obtain the pass.
+  Earlier physical evidence remains dated history; first-launch, camera/light, touch wake and endurance
+  checks require their own current observations.
+
+---
+
+## 2026-10-19 — Mandatory music-only studio privacy and optional TV push
+
+- Context: ScryBar, Meguru and the studio TV are visible to colleagues and clients.
+  The owner requires that nobody's video/browser viewing activity be exposed.
+- **Binding decision for every future Companion and firmware change:** Now Playing
+  in the studio may come only from Apple Music (`com.apple.Music`), Spotify
+  (`com.spotify.client`) and TIDAL (`com.tidal.desktop`). VLC, IINA, QuickTime, TV,
+  browsers (including Safari, Chrome, Firefox and Arc), YouTube, YouTube Music and
+  unknown/missing app identities must never reach displays, logs or cover-art
+  searches. YouTube Music is a browser source. This supersedes earlier descriptions
+  of unrestricted system-wide source support; no new provider or destination may
+  weaken the rule or restore a blocked title through fallback, caching or diagnostics.
+- Implementation: `SourcePolicy` classifies `music/browser/videoPlayer/other`.
+  `sourcePolicy.musicOnly` defaults on in every build when unset; browser/video
+  extras default off and are usable only with music-only off. The current opt-out
+  also allows unknown `other` apps; it does not meet the studio rule and must stay
+  disabled here. Saved preferences persist across builds.
+- Enforcement: gate the System provider immediately after bundle-ID resolution,
+  before artwork cache/search/logging, then gate every provider again in
+  `AppModel.refreshPayload`. Send an empty placeholder and show `Hidden for privacy`
+  on rejection. Retain only the hidden category, never rejected titles. Future
+  providers must gate before any external lookup as well as before delivery.
+- Optional STUDIO TV: send the filtered payload through HTTPS to
+  `https://<HOST>/api/musica_push`; keep URL/enabled preferences in `yakamoz.*` and
+  `<API_KEY>` in Keychain service `com.netmilk.ScryBarCompanion.yakamoz`. Push on
+  change and every 10 seconds for a nonempty permitted session; send
+  `{"bundleId":"none"}` to clear it. The TV server's independent music allowlist
+  is a second defence, not a substitute for filtering before any outbound lookup.
+- Recommendation, **not implemented**: ScryBar firmware should independently
+  allow only these music sources at ingestion, before serial logging, artwork
+  processing or display/state updates. Unknown or missing identities must clear
+  the previous title/cover; empty clearing placeholders must still work. This
+  bounds accidental exposure from an old/misconfigured sender. Existing firmware
+  still trusts the Companion; source labels alone are not sender authentication.
+- Package/impact: `e68add4` and `da6bf78` deliver local `0.3.9 (44)` sources/DMG;
+  the owner reports installation. The implementation session reports six policy
+  tests and 44/44 total passes. `092b279d` retains internal `webArtworkURL` for TV
+  covers without changing `NowPlayingWirePayload`; it is absent from that DMG and
+  awaits 0.3.10. No firmware changes, new package, live verification or test rerun
+  are part of this documentation task.

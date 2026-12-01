@@ -14,8 +14,8 @@ configs:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    CURRENT_PROJECT_VERSION: 55
-    MARKETING_VERSION: "0.3.17"
+    CURRENT_PROJECT_VERSION: 57
+    MARKETING_VERSION: "0.3.18"
     PRODUCT_BUNDLE_IDENTIFIER: com.netmilk.ScryBarCompanion
     PRODUCT_NAME: ScryBarCompanion
     CODE_SIGN_STYLE: Automatic

@@ -1,0 +1,13 @@
+{
+  "kind": "actual-source native LVGL 8.3.11 comparison, unchanged synthetic payload",
+  "command": "python3 tools/render_mac_stats_native.py --build-dir /tmp/scrybar-chart-fix-native --out-dir /tmp/scrybar-chart-only-native --check-chart-only --states live",
+  "themes_checked": 7,
+  "ticks_per_theme": 5,
+  "scroll_interval_ms": 200,
+  "pixel_output_identical": true,
+  "chart_only_copied_pixels_per_5_ticks": 89490,
+  "full_stats_copied_pixels_per_5_ticks": 476800,
+  "reduction_percent": 81.23112416107382,
+  "final_transition_comparisons_passed": 98,
+  "history_tests": "strict C++17 passed"
+}

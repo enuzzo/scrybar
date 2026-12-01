@@ -16,6 +16,7 @@
 		43EAD7DC787F8D2CD4B4A88E /* YakamozPush.swift in Sources */ = {isa = PBXBuildFile; fileRef = E399E951B76591E93AC3657E /* YakamozPush.swift */; };
 		661EF4ED3C28FC96B302735D /* ScryBarDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2909C1C538BA6080CA503027 /* ScryBarDiscovery.swift */; };
 		73F1490C073A22D9F2A5E31B /* MacStatsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE76FA671EFB2D923FD32D1A /* MacStatsProvider.swift */; };
+		85718AC5C903876A447A3378 /* LyricsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA9E1549F60566A5EB1843E2 /* LyricsProvider.swift */; };
 		8A44F51F5B97A4D3676EBF3A /* NetworkStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFD2ADC22CE3D507E790DAFA /* NetworkStatsView.swift */; };
 		A09C48ABEF49E5C269A8BE4A /* NetworkStatsProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A46A814378D7818BFD9A787 /* NetworkStatsProvider.swift */; };
 		AA4696DB9046E247051334BB /* BambuCameraTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F49C2FF7EBD44D80EB5FB4DA /* BambuCameraTransport.swift */; };
@@ -66,6 +67,7 @@
 		C8C158F4CC9A20A0A01DAB87 /* BambuPrinterDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BambuPrinterDiscovery.swift; sourceTree = "<group>"; };
 		C8E22A120EAA9F0E38CDE52E /* Providers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Providers.swift; sourceTree = "<group>"; };
 		DA02B64F5FA61C3F3FE05C6F /* NetworkStatusImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkStatusImage.swift; sourceTree = "<group>"; };
+		DA9E1549F60566A5EB1843E2 /* LyricsProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsProvider.swift; sourceTree = "<group>"; };
 		E399E951B76591E93AC3657E /* YakamozPush.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YakamozPush.swift; sourceTree = "<group>"; };
 		E9D517FA415AB094F06B6B59 /* BambuPrinter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BambuPrinter.swift; sourceTree = "<group>"; };
 		F49C2FF7EBD44D80EB5FB4DA /* BambuCameraTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BambuCameraTransport.swift; sourceTree = "<group>"; };
@@ -104,6 +106,7 @@
 				682CD8ED4E36FE118718AE21 /* CompanionTheme.swift */,
 				AC6442DD4FA04ABEE250C188 /* DisplayDelivery.swift */,
 				2C8F87D23221AE6D60F65810 /* DisplayTargets.swift */,
+				DA9E1549F60566A5EB1843E2 /* LyricsProvider.swift */,
 				914ACA19961BFE36F2A3D2B0 /* MacStatsNetwork.swift */,
 				AE76FA671EFB2D923FD32D1A /* MacStatsProvider.swift */,
 				9FD873F0A8B6D5871731A68D /* Models.swift */,
@@ -217,6 +220,7 @@
 				06F32E47268A0EC3E08D735A /* CompanionTheme.swift in Sources */,
 				CA30C6AF6F62DA9A05DCC9F2 /* DisplayDelivery.swift in Sources */,
 				CE5B8FADF8C6C51D37197122 /* DisplayTargets.swift in Sources */,
+				85718AC5C903876A447A3378 /* LyricsProvider.swift in Sources */,
 				34CFC65843BB526F4CF9999C /* MacStatsNetwork.swift in Sources */,
 				73F1490C073A22D9F2A5E31B /* MacStatsProvider.swift in Sources */,
 				C8D821386881FE043880AEF0 /* Models.swift in Sources */,
@@ -276,7 +280,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 55;
+				CURRENT_PROJECT_VERSION = 57;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -300,7 +304,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.3.17;
+				MARKETING_VERSION = 0.3.18;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -348,7 +352,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 55;
+				CURRENT_PROJECT_VERSION = 57;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -366,7 +370,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.3.17;
+				MARKETING_VERSION = 0.3.18;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.netmilk.ScryBarCompanion;

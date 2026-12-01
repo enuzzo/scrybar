@@ -95,6 +95,8 @@ struct NowPlayingPayload: Codable, Sendable {
     var webArtworkURL: String? = nil
     // Internal content identity; never added as a wire field.
     var artworkFingerprint: String? = nil
+    // Internal: LRCLIB lyrics for this track, sent only to displays that declare `lyrics`.
+    var lyrics: LyricsResult? = nil
 
     static func placeholder(source: String) -> Self {
         .init(

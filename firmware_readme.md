@@ -14,7 +14,7 @@ Minimal firmware sketch for incremental smoke testing on Waveshare ESP32-S3-Touc
    - `SensorLib` (for QMI8658 IMU tests)
 5. Open:
    - `scrybar.ino`
-   - keep `build_opt.h` in the repo root (`-DHAVE_CONFIG_H`, `-DSCRYBAR_PRBOOM`)
+   - keep the checked-in `build_opt.h` in the repo root. The standard build disables Doom and requires no game data
 6. Configure `Tools`:
    - `Board`: `ESP32S3 Dev Module`
    - `Port`: board USB serial port

@@ -709,7 +709,16 @@ def main() -> None:
     if "launch.numeric" in metadata["literal_fonts"]:
         literals += [("launch.numeric","T-00:05:42",metadata["literal_fonts"]["launch.numeric"],"launch.countdown",-2),
                      ("launch.NET.time","21:42",metadata["literal_fonts"]["launch.NET.time"],"launch.countdown",-2)]
-    for identity,text,font,key,spacing in literals: fixtures.append(dict(id=identity,text=text,font_accessor=font,bound_role=key,fixture_kind="widget_literal",letter_space=spacing,line_space=0))
+    for identity, text, font, bound_role, spacing in literals:
+        fixtures.append(dict(
+            id=identity,
+            text=text,
+            font_accessor=font,
+            bound_role=bound_role,
+            fixture_kind="widget_literal",
+            letter_space=spacing,
+            line_space=0,
+        ))
     requests=[]
     for i,row in enumerate(fixtures):
         bound=bounds.get(row["bound_role"],dict(width=0,height=0,mode="unbounded"))

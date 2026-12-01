@@ -16,9 +16,19 @@ An optional **STUDIO TV** destination receives permitted Now Playing metadata ov
 
 ## Installation
 
-Published package: **v0.3.17 (55)** for macOS 14+, Apple Silicon and Intel. ScryBar firmware r328 plays four Bambu milestones through its speaker. Enable **Play print chimes on this Mac** to use the Mac as the audio destination. This preview is signed ad hoc and has not been notarized. [Download the DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.17/ScryBarCompanion-0.3.17.dmg).
+### Local privacy-status update — 2026-10-29
 
-1. Download [ScryBarCompanion-0.3.17.dmg](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.17/ScryBarCompanion-0.3.17.dmg). Older public 0.3.5 builds predate the music-only privacy protection.
+Local version **0.3.16 (54)** adds an explicit music-source privacy status in the
+popover, separate from display connectivity. A blocked browser shows
+“Browser source excluded for privacy”; allowed music automatically restores
+Playing/Paused, while an absent session shows No music source. Source policy and
+artwork delivery are unchanged. The local DMG is in `dist/`; the published
+package follows the public release line.
+See the [implementation and verification record](../../../docs/maintenance/2026-10-29-companion-source-status.md).
+
+Published package: **v0.3.18 (57)** for macOS 14+, Apple Silicon and Intel. ScryBar firmware r329 plays four Bambu milestones through its speaker. Enable **Play print chimes on this Mac** to use the Mac as the audio destination. This preview is signed ad hoc and has not been notarized. [Download the DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.18/ScryBarCompanion-0.3.18.dmg).
+
+1. Download [ScryBarCompanion-0.3.18.dmg](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.18/ScryBarCompanion-0.3.18.dmg). Older public 0.3.5 builds predate the music-only privacy protection.
 2. Close camera viewers and quit the previous Companion normally, allowing any pending light-off cleanup to finish.
 3. Open the DMG and drag **ScryBarCompanion.app** into **Applications**, replacing the previous version if present.
 4. Launch the app. For the first-launch Gatekeeper prompt, follow the instructions below. Allow Local Network access and any Keychain prompt for your saved printer.
@@ -97,6 +107,7 @@ See the [network contract](../../../docs/mac-stats-live-v1.md).
 | **Music apps only** | **On** | Only the three music bundle IDs above pass; overrides both extra switches |
 | **Also browsers and YouTube (any site)** | Off | Available only with music-only off; includes YouTube Music and browser web apps |
 | **Also video players (VLC, IINA, QuickTime, TV…)** | Off | Available only with music-only off |
+| **Lyrics on displays** | Off | Looks up the admitted track on [LRCLIB](https://lrclib.net) and sends its lyrics to displays that declare `lyrics` (Meguru) |
 
 `SourcePolicy.swift` classifies sources as `music`, `browser`, `videoPlayer` or
 `other`. Preferences persist in `sourcePolicy.musicOnly`,
@@ -116,6 +127,18 @@ checks every provider again before delivery. A blocked source replaces the curre
 payload with an empty placeholder and shows **Hidden for privacy**. Only the
 hidden category is remembered, never its title. Future providers must apply the
 same early protection before external lookups, not rely only on the delivery check.
+
+### Lyrics on displays
+
+`LyricsProvider.swift` ports the Yakamoz TV lookup:
+- It runs `GET https://lrclib.net/api/get` with the first artist, title, album and duration.
+- On 404 or 5xx it falls back to `/api/search`, using the cleaned title, results within 4 s of the duration, and synced lyrics first. A 5xx is retried once after 1.5 s, and a 429 backs off.
+- An identifying `User-Agent` is sent with every request.
+- Results stay in memory for the last 40 tracks.
+
+It runs only on payloads that `AppModel.refreshPayload` has already admitted, so blocked sources never reach LRCLIB. LRCLIB is user-contributed with no publisher licence: lyrics are display-only, never saved or logged, and the switch is off unless enabled (`lyrics.enabled`).
+
+`ScryBarClient` posts lyrics after the matching metadata, once per track and again every 30 s so a rebooted display recovers. A lyrics failure never fails the metadata send. The wire contract is `POST /api/now-playing/lyrics`, documented in the Meguru repository at `docs/research/now-playing-lyrics.md`.
 
 ## Settings — STUDIO TV
 

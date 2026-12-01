@@ -3,6 +3,13 @@ import Foundation
 
 protocol NowPlayingProviding: Sendable {
     func snapshot() -> NowPlayingPayload?
+    func sourceSnapshot() -> NowPlayingSourceSnapshot
+}
+
+extension NowPlayingProviding {
+    func sourceSnapshot() -> NowPlayingSourceSnapshot {
+        .init(payload: snapshot())
+    }
 }
 
 private final class BlockingResult<Value>: @unchecked Sendable {
@@ -20,15 +27,20 @@ final class FallbackNowPlayingProvider: NowPlayingProviding, @unchecked Sendable
     }
 
     func snapshot() -> NowPlayingPayload? {
+        sourceSnapshot().payload
+    }
+
+    func sourceSnapshot() -> NowPlayingSourceSnapshot {
         for provider in providers {
-            if let payload = provider.snapshot() {
-                return payload
+            let result = provider.sourceSnapshot()
+            if result.payload != nil {
+                return result
             }
             // An explicitly hidden/empty system source must not be replaced
             // with old music found in another player's disk cache.
-            if let system = provider as? SystemNowPlayingProvider, system.suppressFallback { return nil }
+            if let system = provider as? SystemNowPlayingProvider, system.suppressFallback { return result }
         }
-        return nil
+        return .init(payload: nil)
     }
 }
 
@@ -587,12 +599,15 @@ final class SystemNowPlayingProvider: NowPlayingProviding, @unchecked Sendable {
     private let artworkCache: NowPlayingArtworkCache
     private let nativeMedia: NativeMediaRemote
     private let readSnapshot: @Sendable () -> Data?
+    private let readPolicy: @Sendable () -> SourcePolicy
     private(set) var suppressFallback = false
 
     init(artworkCache: NowPlayingArtworkCache? = nil, readSnapshot: (@Sendable () -> Data?)? = nil,
-         nativeMedia: NativeMediaRemote = .shared) {
+         nativeMedia: NativeMediaRemote = .shared,
+         readPolicy: @escaping @Sendable () -> SourcePolicy = { .current }) {
         let resolver = SystemArtworkResolver(nativeMedia: nativeMedia)
         self.nativeMedia = nativeMedia
+        self.readPolicy = readPolicy
         self.artworkCache = artworkCache ?? NowPlayingArtworkCache { resolver.resolve($0) }
         self.readSnapshot = readSnapshot ?? {
             if let snapshot = nativeMedia.snapshot() { return snapshot }
@@ -672,6 +687,16 @@ final class SystemNowPlayingProvider: NowPlayingProviding, @unchecked Sendable {
     }
 
     func snapshot() -> NowPlayingPayload? {
+        sourceSnapshot().payload
+    }
+
+    func sourceSnapshot() -> NowPlayingSourceSnapshot {
+        var hiddenCategory: SourceCategory?
+        let payload = snapshot(hiddenCategory: &hiddenCategory)
+        return .init(payload: payload, hiddenCategory: hiddenCategory)
+    }
+
+    private func snapshot(hiddenCategory: inout SourceCategory?) -> NowPlayingPayload? {
         suppressFallback = false
         guard let data = readSnapshot(),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -687,13 +712,14 @@ final class SystemNowPlayingProvider: NowPlayingProviding, @unchecked Sendable {
 
         // Privacy first: a source outside the policy (video players, browsers, unknown apps) stops here,
         // before artwork lookup, caching or logging. Only the category is remembered, never the title.
-        let policy = SourcePolicy.current
+        let policy = readPolicy()
         guard policy.allows(bundleID: bundleIdentifier) else {
             suppressFallback = true
-            SourcePolicyLog.shared.lastHidden = SourcePolicy.category(of: bundleIdentifier)
+            if let bundleIdentifier, !bundleIdentifier.isEmpty {
+                hiddenCategory = SourcePolicy.category(of: bundleIdentifier)
+            }
             return nil
         }
-        SourcePolicyLog.shared.lastHidden = nil
         guard let title = info["kMRMediaRemoteNowPlayingInfoTitle"] as? String, !title.isEmpty else {
             return nil
         }

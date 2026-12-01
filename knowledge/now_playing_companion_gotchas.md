@@ -2,6 +2,15 @@
 
 Stable notes for the macOS companion that feeds ScryBar `Now Playing`.
 
+> **2026-10-19 privacy rule:** only Apple Music (`com.apple.Music`), Spotify
+> (`com.spotify.client`) and TIDAL (`com.tidal.desktop`) may reach studio displays.
+> Browser/video activity, YouTube/YouTube Music and unknown sources must never
+> reach displays, logs or artwork searches. Keep music-only enabled; enforce the
+> gate before lookup/cache/logging and again before delivery. See
+> [current policy and package status](project_knowledge.md#mandatory-now-playing-privacy-policy-2026-10-19).
+> The older MediaRemote/artwork notes below are historical, including the pending
+> artwork and playback-control suggestions; they do not override current policy.
+
 ## Current Architecture
 
 - Firmware advertises `_scrybar._tcp` over Bonjour/mDNS.

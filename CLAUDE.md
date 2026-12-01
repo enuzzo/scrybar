@@ -19,3 +19,8 @@ These are the single source of truth for project-level facts. Do not duplicate t
 
 `.codex/` is gitignored local working memory. Use it for ephemeral debug notes and session logs.
 `knowledge/` is public and versioned. Keep it sanitized.
+
+## Local checkout
+
+Work from the local repository. Share source through GitHub. Keep generated builds,
+dependencies, device credentials and raw device captures out of version control.

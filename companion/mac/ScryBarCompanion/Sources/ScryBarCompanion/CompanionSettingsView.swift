@@ -203,6 +203,7 @@ struct SettingsView: View {
     @AppStorage(SourcePolicy.allowBrowsersKey) private var allowBrowsers = false
     @AppStorage(SourcePolicy.allowVideoPlayersKey) private var allowVideoPlayers = false
     @AppStorage(YakamozPush.enabledKey) private var yakamozEnabled = false
+    @AppStorage(LyricsProvider.enabledKey) private var lyricsEnabled = false
     @AppStorage(YakamozPush.urlKey) private var yakamozURL = ""
     @State private var yakamozKey = ""
 
@@ -221,6 +222,14 @@ struct SettingsView: View {
                     .toggleStyle(.checkbox).disabled(musicOnly)
                 Toggle("Also video players (VLC, IINA, QuickTime, TV…)", isOn: $allowVideoPlayers)
                     .toggleStyle(.checkbox).disabled(musicOnly)
+                Toggle(isOn: $lyricsEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Lyrics on displays").font(CompanionTheme.Typography.label).foregroundStyle(CompanionTheme.textPrimary)
+                        Text("Looks up the allowed track on LRCLIB and shows its lyrics on Meguru. LRCLIB is user-contributed and unlicensed: lyrics are shown only, never saved.")
+                            .font(.system(size: 11.5)).foregroundStyle(CompanionTheme.textTertiary)
+                    }
+                }
+                .toggleStyle(.switch)
             }
         }
     }

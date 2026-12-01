@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-01
+
+### v0.9.11 (firmware r329) and Companion 0.3.18 (57)
+
+- Distinguish a filtered source, a paused track and an unavailable player in the Companion popover. Display connectivity has its own status.
+- Add optional LRCLIB lyrics for admitted music on compatible Meguru displays. The switch defaults to off. ScryBar continues to receive its existing metadata and artwork.
+- Align the firmware build identifier, installer, Mac download and release notes. The device feature set matches r328.
+
 ## 2026-11-28
 
 ### v0.9.10 (firmware r328) and Companion 0.3.17
