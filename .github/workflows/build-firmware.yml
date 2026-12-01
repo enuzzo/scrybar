@@ -4,6 +4,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing firmware tag to rebuild and deploy
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -20,6 +25,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
       - name: Verify native artwork bridge
         run: |
           python3 companion/mac/ScryBarCompanion/ThirdParty/mediaremote-adapter/scrybar_tests/run_tests.py
@@ -32,6 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
 
       - name: Test touch timing and camera controls
         run: |
@@ -65,8 +74,14 @@ jobs:
 
       - name: Resolve version
         id: version
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          if [[ -n "$RELEASE_TAG" ]]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test "$(jq -r .version web/public/manifest.json)" = "$RELEASE_TAG"
+            echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
           else
             echo "tag=dev-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
@@ -101,6 +116,19 @@ jobs:
           arduino-cli config add board_manager.additional_urls \
             https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
           arduino-cli core update-index
+          # Request fresh release URLs for these two small tools. Cached redirects can expire with HTTP 618.
+          cache="$HOME/.arduino15/staging/packages"
+          mkdir -p "$cache"
+          for tool in mkspiffs mklittlefs; do
+            read -r name url checksum < <(jq -er --arg tool "$tool" '
+              .packages[] | select(.name == "esp32") |
+              (.platforms[] | select(.version == "3.3.6").toolsDependencies[] | select(.name == $tool).version) as $version |
+              .tools[] | select(.name == $tool and .version == $version).systems[] |
+              select(.host == "x86_64-pc-linux-gnu") | [.archiveFileName, .url, .checksum] | @tsv
+            ' "$HOME/.arduino15/package_esp32_index.json")
+            curl --fail --location --silent --show-error --retry 3 --output "$cache/$name" "$url?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            echo "${checksum#SHA-256:}  $cache/$name" | sha256sum --check
+          done
           # Match the toolchain used for the physical r322 regression trials.
           arduino-cli core install esp32:esp32@3.3.6
           arduino-cli lib install \
