@@ -9,7 +9,7 @@
 
 **ScryBar** is an open-source ESP32-S3 desk companion. One 3.49" touchscreen, nine swipeable views, a word clock that composes real sentences in fourteen languages (from Italian and Latin to Klingon, 1337 Speak, Bellazio, and Pirate) — actual grammar, not uppercase tiles. Plus RSS, a Wikipedia deck, a `Now Playing` strip with cover art, a live public-transport timetable, a rocket launch countdown, Mac and Bambu Lab print monitors driven by a macOS companion, and a LAN web config UI.
 
-**Release v0.9.11 (firmware r329)** · [Install firmware](https://enuzzo.github.io/scrybar/#flash) · [Firmware release and binaries](https://github.com/enuzzo/scrybar/releases/tag/v0.9.11) · [Companion 0.3.18 (57) DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.18/ScryBarCompanion-0.3.18.dmg)
+**Release v0.9.11 (firmware r329)** · [Install firmware](https://enuzzo.github.io/scrybar/#flash) · [Firmware release and binaries](https://github.com/enuzzo/scrybar/releases/tag/v0.9.11) · [Companion 0.3.19 (58) DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.19/ScryBarCompanion-0.3.19.dmg)
 
 Firmware r327 keeps the preferred Wi-Fi network during a transient association retry and publishes device discovery once the settings port is listening. [Cold-start measurements](docs/performance/2026-11-18-wifi-startup.md).
 
@@ -19,9 +19,9 @@ Wi-Fi scans run alongside screen updates. Reopening device settings reuses the s
 
 Firmware r322 added smoother page motion, a raw-timestamp 60-second network chart, a seven-theme display quality pass and a rebuilt mobile web configuration flow. Final r322 hardware profiling measured approximately 60 fps **during active cached slides**, with zero missed periods in the stated 30-second trial, including delayed HTTP clients. Cache preparation and handoff are separate costs; this is not an optical scanout measurement or a guarantee of exactly 16.667 ms per frame. See the [measurements and limits](docs/performance/2026-10-23-frame-pacing.md), [display review](docs/design/2026-10-23-display-quality/native-pages.md) and [web QA](docs/design/2026-10-23-webui/QA.md).
 
-Companion 0.3.18 reports why a music source was filtered and can send optional lyrics to Meguru. Enable **Lyrics on displays** in Companion settings to look up lyrics for an allowed track.
+Companion 0.3.19 reads TIDAL only through the macOS now-playing feed; the old disk-cache reader could show the previous track. Companion 0.3.18 added the filtered-source status and optional lyrics for Meguru. Enable **Lyrics on displays** in Companion settings to look up lyrics for an allowed track.
 
-Companion 0.3.18 is a **Preview**, signed ad hoc and **not notarized**. See its [installation instructions](companion/mac/ScryBarCompanion/README.md#installation) before first launch. The [Companion release record](docs/releases/companion-0.3.15.md) separates regression tests, live snapshots and installed checks.
+Companion 0.3.19 is a **Preview**, signed ad hoc and **not notarized**. See its [installation instructions](companion/mac/ScryBarCompanion/README.md#installation) before first launch. The [Companion release record](docs/releases/companion-0.3.15.md) separates regression tests, live snapshots and installed checks.
 
 *Why "ScryBar"?* Part [scry](https://en.wikipedia.org/wiki/Scrying) (gazing into a surface to see things you shouldn't), part *scribe* (it writes sentences, not just numbers), part *bar* (look at it, it's a bar). A 640×172 strip that tells time in Klingon, fetches weather from an API you could just open yourself, scrolls headlines you already read on your phone, pulls Wikipedia facts nobody asked for, counts down rocket launches SpaceX will probably slip by three hours anyway, and shows the next train from the stop you already know by heart. On your desk. Between the coffee mug and the cable spaghetti. If that's not scrying, nothing is.
 
@@ -131,7 +131,7 @@ Companion **0.3.15 (53)** reads the current player's own cover through a bundled
 
 **Camera support:** tap **CAM** for the A1/P1 live camera, or open Camera in Companion **v0.3.5 (40)**. The display separates the light state from its action; Back closes the view. Closing the last viewer stops the stream and requests light-off, with cleanup retries if the printer is temporarily unreachable.
 
-[Download Companion DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.18/ScryBarCompanion-0.3.18.dmg) · [Install firmware](https://enuzzo.github.io/scrybar/#flash) · [Release binaries and changelog](https://github.com/enuzzo/scrybar/releases/tag/v0.9.11) · [Installation and camera instructions](companion/mac/ScryBarCompanion/README.md#installation)
+[Download Companion DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.19/ScryBarCompanion-0.3.19.dmg) · [Install firmware](https://enuzzo.github.io/scrybar/#flash) · [Release binaries and changelog](https://github.com/enuzzo/scrybar/releases/tag/v0.9.11) · [Installation and camera instructions](companion/mac/ScryBarCompanion/README.md#installation)
 
 Setup and protocol notes live in [`docs/bambu-lan-integration.md`](docs/bambu-lan-integration.md).
 

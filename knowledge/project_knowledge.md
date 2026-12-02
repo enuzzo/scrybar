@@ -106,7 +106,8 @@ Current production direction:
 - Firmware advertises `_scrybar._tcp` and accepts `GET/POST /api/now-playing` and `POST /api/mac-stats`.
 - Firmware `Now Playing` UI is tuned on real hardware and already consumes live payloads from the companion.
 - Companion default provider is the macOS system now-playing feed via JXA/osascript (see below).
-- Fallback providers: `TidalNowPlayingProvider` (TIDAL local cache parsing), `MusicNowPlayingProvider` (Music.app AppleScript).
+- `MusicNowPlayingProvider` (Music.app AppleScript) remains for the Music source mode. The TIDAL local-cache reader was removed in Companion 0.3.19 (2026-12-02): TIDAL desktop now writes `streaming_session_start` with an empty product ID and `playback_session` only when a track ends, so the cache cannot name the current track.
+- A browser or video player that holds the macOS now-playing slot while paused hides the music app behind it, because macOS exposes one player at a time. There is no reliable per-app reader for TIDAL; the user hands the slot back by pausing and resuming the music app.
 - Firmware sync badge is freshness-based: keep content visible, but flip sync state when payload refresh stops.
 
 ### Mandatory Now Playing privacy policy (2026-10-19)
@@ -150,7 +151,7 @@ Current production direction:
   The TV server has an independent music-only allowlist and a documented 30-second
   silence expiry; receiver state is separate from local Companion verification.
 - `NowPlayingPayload.webArtworkURL` (unreleased `092b279d`) retains the public URL
-  of the actual resolved cover, including matched TIDAL editions or iTunes fallback.
+  of the actual resolved cover, including the verified iTunes fallback.
   TV push prefers it. `NowPlayingWirePayload` is unchanged: this internal field
   is not transmitted to ScryBar/Meguru.
 
@@ -226,7 +227,7 @@ Key classes: `MRNowPlayingRequest` (static), `MRContentItem` (returned by `.loca
 |--------|--------|--------|
 | Apple Music | Direct HTTPS URL | Use as-is |
 | Spotify | URL/identifier exposed by the permitted session | Resolve URL when available; otherwise iTunes fallback |
-| TIDAL | Often an opaque hex hash | Match local title/artist to the actual TIDAL edition first; otherwise iTunes fallback |
+| TIDAL | Often an opaque hex hash | Native player artwork first; otherwise verified iTunes fallback |
 | Browser, video player or other/unknown | Blocked by studio policy | No artwork resolution, cache or search |
 
 URL-template expansion remains a resolver capability, not permission to expose

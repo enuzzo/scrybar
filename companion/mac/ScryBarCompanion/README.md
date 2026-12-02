@@ -26,9 +26,9 @@ artwork delivery are unchanged. The local DMG is in `dist/`; the published
 package follows the public release line.
 See the [implementation and verification record](../../../docs/maintenance/2026-10-29-companion-source-status.md).
 
-Published package: **v0.3.18 (57)** for macOS 14+, Apple Silicon and Intel. ScryBar firmware r329 plays four Bambu milestones through its speaker. Enable **Play print chimes on this Mac** to use the Mac as the audio destination. This preview is signed ad hoc and has not been notarized. [Download the DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.18/ScryBarCompanion-0.3.18.dmg).
+Published package: **v0.3.19 (58)** for macOS 14+, Apple Silicon and Intel. ScryBar firmware r329 plays four Bambu milestones through its speaker. Enable **Play print chimes on this Mac** to use the Mac as the audio destination. This preview is signed ad hoc and has not been notarized. [Download the DMG](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.19/ScryBarCompanion-0.3.19.dmg).
 
-1. Download [ScryBarCompanion-0.3.18.dmg](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.18/ScryBarCompanion-0.3.18.dmg). Older public 0.3.5 builds predate the music-only privacy protection.
+1. Download [ScryBarCompanion-0.3.19.dmg](https://github.com/enuzzo/scrybar/releases/download/companion-v0.3.19/ScryBarCompanion-0.3.19.dmg). Older public 0.3.5 builds predate the music-only privacy protection.
 2. Close camera viewers and quit the previous Companion normally, allowing any pending light-off cleanup to finish.
 3. Open the DMG and drag **ScryBarCompanion.app** into **Applications**, replacing the previous version if present.
 4. Launch the app. For the first-launch Gatekeeper prompt, follow the instructions below. Allow Local Network access and any Keychain prompt for your saved printer.

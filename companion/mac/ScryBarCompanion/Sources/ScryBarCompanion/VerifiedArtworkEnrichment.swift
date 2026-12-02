@@ -33,7 +33,6 @@ final class VerifiedArtworkEnrichment: @unchecked Sendable {
     private struct Key: Equatable { let request: NowPlayingArtworkRequest; let pixels: String }
     private let lock = NSLock()
     private let queue = DispatchQueue(label: "com.netmilk.ScryBarCompanion.verified-cover", qos: .utility)
-    private let tidal = TidalNowPlayingProvider()
     private var busy = false
     private var completed: Key?
     private var completedAt: TimeInterval = 0
@@ -59,9 +58,6 @@ final class VerifiedArtworkEnrichment: @unchecked Sendable {
         guard let bundle = request.bundleIdentifier, SourcePolicy.current.allows(bundleID: bundle) else { return nil }
         var candidates: [String] = []
         if let direct = request.artworkURL { candidates.append(ArtworkTranscoder.preferredURL(direct) ?? direct) }
-        if request.tidal, let track = tidal.snapshot(),
-           Self.same(track.title, request.title), Self.same(track.artist, request.artist), Self.same(track.album, request.album),
-           let url = track.artworkURL { candidates.append(ArtworkTranscoder.preferredURL(url) ?? url) }
         for candidate in candidates {
             if let result = verified(candidate, nativePixels: nativePixels) { return result }
         }

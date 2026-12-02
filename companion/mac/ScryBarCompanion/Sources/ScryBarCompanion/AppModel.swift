@@ -130,7 +130,6 @@ final class AppModel: ObservableObject {
     private let discovery = ScryBarDiscovery()
     private let systemProvider: any NowPlayingProviding = FallbackNowPlayingProvider([
         SystemNowPlayingProvider(),
-        TidalNowPlayingProvider(),
     ])
     private let musicProvider = MusicNowPlayingProvider()
     private let mockProvider = MockNowPlayingProvider()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-02
+
+### Companion 0.3.19 (58)
+
+- Remove the TIDAL disk-cache reader. Current TIDAL desktop builds write the track ID only when a track ends, so the reader could at best report the previous track as current. TIDAL keeps working through the macOS now-playing feed, like Apple Music and Spotify.
+- TIDAL covers come from the player itself, or from the verified iTunes match.
+- Known limit: while a paused browser tab still holds the macOS now-playing slot, the Companion shows the privacy filter instead of the music. Pause and resume the music app, or close that tab, to hand the slot back.
+
 ## 2026-12-01
 
 ### v0.9.11 (firmware r329) and Companion 0.3.18 (57)
