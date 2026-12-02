@@ -226,9 +226,8 @@ The script reads the version from `project.yml` (currently **0.3.14 (50)**) and
 writes the universal distributable to `dist/ScryBarCompanion-<VERSION>.dmg` at the
 repository root. Keep only the current DMG there and the current installed app
 at `/Applications/ScryBarCompanion.app`. The script does not export another app
-bundle into the repository. Older app bundles and DMGs are preserved as ZIP files
-under `archive/companion/2026-10-23-cleanup/`; archive superseded packages before
-moving them out of the available builds.
+bundle into the repository. Delete superseded DMGs once the new one is published;
+published packages stay on GitHub Releases.
 
 Both this script and `script/build_and_run.sh` default to separate temporary
 derived-data directories outside Dropbox, with a `.noindex` suffix. Set

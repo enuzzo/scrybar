@@ -264,9 +264,9 @@ Derived data defaults to a temporary `.noindex` directory outside Dropbox;
 uses a separate temporary `.noindex` directory by default.
 
 Keep only the current distributable DMG in `dist/` and the current installed app
-at `/Applications/ScryBarCompanion.app`. Old bundles and DMGs are preserved as
-ZIP files under `archive/companion/2026-10-23-cleanup/`; archive superseded
-packages before moving them out of the available builds.
+at `/Applications/ScryBarCompanion.app`. Delete superseded DMGs once the new
+one is published (owner, 2026-12-02): published packages stay on GitHub Releases,
+and local copies of old builds are not kept.
 
 Signing notes:
 
